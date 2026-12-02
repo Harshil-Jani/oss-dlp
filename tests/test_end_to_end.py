@@ -2,7 +2,7 @@
 
 import io
 
-from maskline.connectors.slack import SlackConfig, SlackGuard
+from ossdlp.connectors.slack import SlackConfig, SlackGuard
 from tests import fixtures as fx
 from tests.fakes import FakeSlackClient
 

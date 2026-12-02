@@ -1,4 +1,4 @@
-"""maskline.yaml loading.
+"""ossdlp.yaml loading.
 
 Example::
 
@@ -19,8 +19,8 @@ from pathlib import Path
 
 import yaml
 
-CONFIG_PATH_ENV = "MASKLINE_CONFIG"
-DEFAULT_CONFIG_PATH = "maskline.yaml"
+CONFIG_PATH_ENV = "OSSDLP_CONFIG"
+DEFAULT_CONFIG_PATH = "ossdlp.yaml"
 
 
 class Mode(StrEnum):

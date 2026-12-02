@@ -33,7 +33,7 @@ class Store:
         hmac_key: bytes | None = None,
         expiry_days: int = DEFAULT_EXPIRY_DAYS,
     ) -> Store:
-        """Open the store. Keys come from MASKLINE_VAULT_KEY / MASKLINE_HMAC_KEY (required)."""
+        """Open the store. Keys come from OSSDLP_VAULT_KEY / OSSDLP_HMAC_KEY (required)."""
         path = db_path or default_db_path()
         audit = AuditLog(path, hmac_key if hmac_key is not None else load_hmac_key())
         vault = Vault(

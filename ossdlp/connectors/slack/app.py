@@ -10,7 +10,7 @@ from slack_bolt import App
 from slack_bolt.adapter.socket_mode import SocketModeHandler
 from slack_sdk import WebClient
 
-from maskline.store import Store
+from ossdlp.store import Store
 
 from .client import SlackWebClient
 from .config import SlackConfig
@@ -77,7 +77,7 @@ def build(config: SlackConfig, store: Store, env: dict[str, str]) -> tuple[App, 
 
 def main(config_path: str | None = None) -> None:
     logging.basicConfig(
-        level=os.environ.get("MASKLINE_LOG_LEVEL", "INFO"),
+        level=os.environ.get("OSSDLP_LOG_LEVEL", "INFO"),
         format="%(asctime)s %(levelname)s %(name)s %(message)s",
     )
     env = _env()

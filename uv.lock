@@ -183,7 +183,7 @@ wheels = [
 ]
 
 [[package]]
-name = "maskline"
+name = "oss-dlp"
 version = "0.0.1"
 source = { editable = "." }
 dependencies = [

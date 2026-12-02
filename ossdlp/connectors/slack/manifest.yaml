@@ -1,0 +1,43 @@
+# Slack app manifest for the OSS-DLP Slack connector.
+# Create the app at https://api.slack.com/apps > Create New App > From a manifest,
+# pick your workspace and paste this file. See docs/SETUP.md for the full steps.
+#
+# Socket Mode is on, so OSS-DLP opens an outbound websocket and needs no public URL.
+# Socket Mode needs an app-level token with the connections:write scope. App-level
+# tokens are not part of the manifest: create one under Basic Information > App-Level
+# Tokens after the app exists.
+display_information:
+  name: OSS-DLP
+  description: Removes secrets and ID numbers pasted into channels and keeps an audit trail.
+  background_color: "#1f2933"
+features:
+  bot_user:
+    display_name: OSS-DLP
+    always_online: true
+oauth_config:
+  scopes:
+    bot:
+      # Read messages in public channels the bot is in (message.channels event).
+      - channels:history
+      # Read messages in private channels the bot is in (message.groups event).
+      - groups:history
+      # Post the masked repost, the private note to the poster (chat.postEphemeral)
+      # and alerts to the admin channel. The bot must be invited to each channel,
+      # including the admin channel; chat:write.public is deliberately not requested.
+      - chat:write
+    user:
+      # Used only to call chat.delete on other people's messages. A bot token can only
+      # delete the bot's own messages, and a user token can only delete what that user
+      # could delete in Slack, so the app must be installed by a workspace owner or
+      # admin and that user's token goes in SLACK_ADMIN_USER_TOKEN.
+      - chat:write
+settings:
+  event_subscriptions:
+    bot_events:
+      - message.channels
+      - message.groups
+  interactivity:
+    is_enabled: false
+  org_deploy_enabled: false
+  socket_mode_enabled: true
+  token_rotation_enabled: false

@@ -1,4 +1,4 @@
-from maskline.scanner.checksums import (
+from ossdlp.scanner.checksums import (
     luhn_check_digit,
     luhn_valid,
     verhoeff_check_digit,

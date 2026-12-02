@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from maskline.scanner import Finding
+from ossdlp.scanner import Finding
 
 LABELS = {
     "aws_access_key_id": "an AWS key",

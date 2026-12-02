@@ -5,9 +5,9 @@ from datetime import timedelta
 
 import pytest
 
-from maskline.store import Store, VaultError
-from maskline.store.audit import utcnow
-from maskline.store.keys import (
+from ossdlp.store import Store, VaultError
+from ossdlp.store.audit import utcnow
+from ossdlp.store.keys import (
     KeyConfigError,
     generate_key,
     load_hmac_key,
@@ -19,15 +19,15 @@ from tests import fixtures as fx
 
 
 def test_missing_keys_fail_closed(monkeypatch, db_path):
-    monkeypatch.delenv("MASKLINE_VAULT_KEY", raising=False)
-    monkeypatch.delenv("MASKLINE_HMAC_KEY", raising=False)
+    monkeypatch.delenv("OSSDLP_VAULT_KEY", raising=False)
+    monkeypatch.delenv("OSSDLP_HMAC_KEY", raising=False)
     with pytest.raises(KeyConfigError):
         Store.open(db_path)
 
 
 def test_keys_from_env(monkeypatch, db_path):
-    monkeypatch.setenv("MASKLINE_VAULT_KEY", generate_key())
-    monkeypatch.setenv("MASKLINE_HMAC_KEY", generate_key())
+    monkeypatch.setenv("OSSDLP_VAULT_KEY", generate_key())
+    monkeypatch.setenv("OSSDLP_HMAC_KEY", generate_key())
     s = Store.open(db_path)
     vid = s.vault.put("hello", tool="test")
     assert s.vault.unlock(vid, "admin", "test").text == "hello"

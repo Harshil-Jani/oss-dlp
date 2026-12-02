@@ -21,8 +21,8 @@ from collections import OrderedDict
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
-from maskline.scanner import Finding, scan
-from maskline.store import Store
+from ossdlp.scanner import Finding, scan
+from ossdlp.store import Store
 
 from . import notices
 from .client import SlackActionError, SlackClient

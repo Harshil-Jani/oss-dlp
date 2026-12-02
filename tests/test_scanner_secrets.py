@@ -1,6 +1,6 @@
 import pytest
 
-from maskline.scanner import Confidence, scan
+from ossdlp.scanner import Confidence, scan
 from tests import fixtures as fx
 
 

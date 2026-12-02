@@ -1,7 +1,7 @@
 import pytest
 
-from maskline.scanner import Confidence, scan
-from maskline.scanner.checksums import luhn_valid, verhoeff_valid
+from ossdlp.scanner import Confidence, scan
+from ossdlp.scanner.checksums import luhn_valid, verhoeff_valid
 from tests import fixtures as fx
 
 AADHAAR = fx.aadhaar()  # 234567890124

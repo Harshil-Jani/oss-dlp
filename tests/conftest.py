@@ -2,7 +2,7 @@ import os
 
 import pytest
 
-from maskline.store import Store
+from ossdlp.store import Store
 
 VAULT_KEY = os.urandom(32)
 HMAC_KEY = os.urandom(32)
@@ -10,7 +10,7 @@ HMAC_KEY = os.urandom(32)
 
 @pytest.fixture
 def db_path(tmp_path):
-    return str(tmp_path / "maskline.db")
+    return str(tmp_path / "ossdlp.db")
 
 
 @pytest.fixture

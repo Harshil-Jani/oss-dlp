@@ -9,8 +9,8 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-DB_PATH_ENV = "MASKLINE_DB_PATH"
-DEFAULT_DB_PATH = "data/maskline.db"
+DB_PATH_ENV = "OSSDLP_DB_PATH"
+DEFAULT_DB_PATH = "data/ossdlp.db"
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS vault (

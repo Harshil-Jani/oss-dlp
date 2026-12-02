@@ -1,6 +1,6 @@
 """Encrypted vault for removed originals.
 
-Originals are encrypted with AES-256-GCM (key from MASKLINE_VAULT_KEY), bound to their row
+Originals are encrypted with AES-256-GCM (key from OSSDLP_VAULT_KEY), bound to their row
 id as associated data, and expire after ``expiry_days`` (7 by default). Reading one back
 needs an actor and a reason, and every attempt, allowed or not, writes an audit row.
 """
@@ -156,7 +156,7 @@ class Vault:
             count = cur.rowcount
         if count:
             self.audit.record(
-                tool="maskline", action="vault_purge", result="ok", detail=f"purged:{count}"
+                tool="ossdlp", action="vault_purge", result="ok", detail=f"purged:{count}"
             )
         return count
 

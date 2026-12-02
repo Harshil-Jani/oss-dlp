@@ -1,5 +1,5 @@
-Maskline
-Copyright (c) 2026 the Maskline authors
+OSS-DLP
+Copyright (c) 2026 the OSS-DLP authors
 
 This product includes detection patterns adapted from gitleaks
 (https://github.com/gitleaks/gitleaks), used under the MIT License:
@@ -28,4 +28,4 @@ This product includes detection patterns adapted from gitleaks
 
 Adapted rules: aws-access-token, github-pat, github-oauth, github-fine-grained-pat,
 stripe-access-token, slack-bot-token, slack-user-token, private-key, jwt
-(see maskline/scanner/secrets.py).
+(see ossdlp/scanner/secrets.py).

@@ -1,7 +1,7 @@
 """Deterministic test values. Secret-shaped strings are built by concatenation so the
 repository never contains a literal token that a secret scanner would flag."""
 
-from maskline.scanner.checksums import luhn_check_digit, verhoeff_check_digit
+from ossdlp.scanner.checksums import luhn_check_digit, verhoeff_check_digit
 
 
 def aadhaar(base11: str = "23456789012") -> str:

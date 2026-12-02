@@ -1,6 +1,6 @@
 import pytest
 
-from maskline.connectors.slack.config import ConfigError, Mode, SlackConfig
+from ossdlp.connectors.slack.config import ConfigError, Mode, SlackConfig
 
 
 def test_defaults():
@@ -11,7 +11,7 @@ def test_defaults():
 
 
 def test_overrides_and_yaml_booleans(tmp_path):
-    p = tmp_path / "maskline.yaml"
+    p = tmp_path / "ossdlp.yaml"
     p.write_text(
         "mode: alert\nadmin_channel: CADMIN\nvault_expiry_days: 3\n"
         "channels:\n  C1: auto\n  C2: off\n  C3: 'off'\n"

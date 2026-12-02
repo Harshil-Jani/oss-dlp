@@ -1,7 +1,7 @@
 import pytest
 
-from maskline.connectors.slack import SlackConfig, SlackGuard
-from maskline.connectors.slack.config import Mode
+from ossdlp.connectors.slack import SlackConfig, SlackGuard
+from ossdlp.connectors.slack.config import Mode
 from tests import fixtures as fx
 from tests.fakes import FakeSlackClient
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from maskline.connectors.slack import SlackActionError
+from ossdlp.connectors.slack import SlackActionError
 
 
 @dataclass

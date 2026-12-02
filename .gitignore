@@ -9,5 +9,5 @@ __pycache__/
 *.db-wal
 *.db-shm
 data/
-maskline.yaml
+ossdlp.yaml
 dist/
