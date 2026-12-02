@@ -8,11 +8,11 @@ are posted, and keeps an audit trail.
 | | |
 |---|---|
 | Detect | Socket Mode events: new messages, edited messages and thread replies |
-| Where | Public and private channels the bot is invited to |
-| Action on a match | `delete_repost`: delete the message, post a masked notice in its place |
+| Where | Public and private channels the bot is invited to, plus DMs and group DMs of the admin who installed the app |
+| Action on a match | `delete_repost`: delete the message, post a masked notice in its place. In the admin's own DMs the notice is posted as the admin |
 | Also | Private note to the poster, notice to the admin channel, encrypted vault copy, audit row |
 | Restore | `notify_author`: the original goes back to its author only, by DM from the bot |
-| Not covered | DMs, group DMs, files, attachments, canvases, messages from before it started |
+| Not covered | DMs the admin is not in, deleting other people's DMs, files, attachments, canvases, messages from before it started |
 
 ## Scopes and why each is needed
 
@@ -21,7 +21,10 @@ are posted, and keeps an audit trail.
 | Bot | `channels:history` | Receive messages in public channels the bot is in |
 | Bot | `groups:history` | Receive messages in private channels the bot is in |
 | Bot | `chat:write` | Post the masked notice, the private note to the poster, admin alerts and restore DMs |
-| User (owner or admin) | `chat:write` | Delete other people's messages |
+| Bot | `im:write` | Open the bot's DM with the admin for the rotate-this-key note after a DM removal |
+| User (owner or admin) | `chat:write` | Delete other people's messages. In the admin's own DMs, also post the masked notice |
+| User (owner or admin) | `im:history` | Receive messages in the admin's DMs, including the self-DM (`message.im` user event) |
+| User (owner or admin) | `mpim:history` | Receive messages in group DMs the admin is in (`message.mpim` user event) |
 | App-level | `connections:write` | Open the Socket Mode connection (made in app settings, not the manifest) |
 
 Why a user token? Slack lets a bot token delete only the bot's own messages. A user token can
@@ -30,7 +33,11 @@ people's messages. So the app must be installed by an owner or admin, and that p
 does the deleting.
 
 Not requested on purpose: `chat:write.public` (the bot must be invited to each channel),
-`users:read`, `channels:read`, and DM scopes.
+`users:read`, `channels:read`, and bot DM scopes (`im:history` is a user scope here, so only
+the installing admin's DMs are read, never everyone's).
+
+The user scopes come from the person who clicks Install. `im:history` lets the app read that
+one person's DMs. Install it with the account whose DMs you want guarded, and tell them.
 
 ## Setup
 
@@ -98,6 +105,28 @@ Post `AKIA` followed by 16 characters from `A-Z` and `2-7` in a guarded channel.
 should disappear, a masked notice should appear, you should get a private note, and the admin
 channel should get a removal notice.
 
+### Demo on your own: the self-DM test
+
+No channel or second person needed. Works on the Free plan as far as the docs say (not yet
+tried on a real workspace).
+
+1. Install the app as yourself (steps 1 and 2). Your user token now reads your own DMs.
+2. Run OSS-DLP (step 5). `admin_channel` can stay empty for this test.
+3. In Slack, open your own DM (your name in the sidebar, "notes to self").
+4. Paste a fake AWS key: `AKIA` followed by 16 characters from `A-Z` and `2-7`.
+5. Within a second or two:
+   - your message disappears;
+   - in its place, posted as you:
+     ```text
+     [OSS-DLP] Removed: this message contained an AWS key `AKIA****WXYZ`. The original is locked in the vault.
+     ```
+   - the OSS-DLP app sends you a DM (its Messages tab) with what to do, for example deactivate the key in IAM;
+   - `ossdlp audit export` shows a `remove` row with the masked key and `dm` in the detail.
+
+If nothing happens, check the log for `admin user U...` and that the manifest you installed
+has `user_events: message.im` and the `im:history` user scope. After changing scopes, reinstall
+the app so the new user token carries them.
+
 ## Config
 
 ### Environment (`.env`)
@@ -122,6 +151,7 @@ mode: auto
 admin_channel: C0123ADMIN
 vault_expiry_days: 7
 restore: notify_author
+dms: auto
 channels:
   C0123SUPPORT: alert
   C0123RANDOM: "off"
@@ -133,6 +163,7 @@ channels:
 | `admin_channel` | none | Channel ID for alerts and removal notices. Invite the bot to it. If empty, alerts are only logged |
 | `vault_expiry_days` | `7` | Days a removed original is kept before it is purged. Whole number, at least 1 |
 | `restore` | `notify_author` | The only restore mode in this version |
+| `dms` | `auto` | DMs and group DMs of the admin who installed the app. `auto`: the admin's own messages are removed, messages from other people only alert. `alert`: everything only alerts. `off`: DMs are ignored |
 | `channels` | empty | Per-channel mode, keyed by channel ID. Write `"off"` in quotes |
 
 Modes:
@@ -160,6 +191,27 @@ In an `auto` channel, for a high-confidence match, in this order:
    encrypted for the set number of days.
 5. **Admin notice.** The admin channel gets who, where, what, and the vault ID.
 6. **Audit.** One row per finding: masked value plus a keyed fingerprint, never the raw value.
+
+### In DMs and group DMs
+
+The app hears DMs only through the installing admin's user token, so these are DMs the admin
+is in.
+
+- **The admin's own message, high-confidence match** (`dms: auto`): vault, delete with the admin
+  token, then the masked notice is posted in the same conversation **as the admin** (the bot is
+  not in the admin's DMs):
+  ```text
+  [OSS-DLP] Removed: this message contained an AWS key `AKIA****WXYZ`. The original is locked in the vault.
+  ```
+  The bot then DMs the admin the rotate-this-key note. The admin channel, if set, gets a removal
+  notice that does not link the conversation. Audit rows are the same as for channels, with `dm`
+  in the detail.
+- **A message from someone else** (someone DMing the admin): that is their private conversation,
+  so v0 never deletes it. It only alerts the admin channel with the sender, the masked value and
+  the message timestamp.
+- **No loops.** Every message posted as the admin starts with `[OSS-DLP]`, and its timestamp is
+  stored. Both are skipped when Slack sends them back. The `[OSS-DLP]` prefix is only trusted on
+  the admin's own messages, so someone else cannot use it to dodge the scan.
 
 If the delete fails, nothing is announced as removed. The vault copy is dropped, the admin channel
 gets the Slack error, and the audit row says `delete_failed`.
@@ -209,8 +261,9 @@ first row that does not match. The table refuses updates and deletes.
 1. **Acts after posting.** People in the channel can see the message for a moment. It cannot block a message before it is sent in Slack.
 2. **Needs an owner or admin token** to delete other people's messages.
 3. **New messages only.** Messages from before it started are not scanned.
-4. **Channels and text only.** No DMs, group DMs, files, attachments or canvases.
-5. **Not yet run on a real Slack workspace,** on any plan. Slack's help says admin delete is available on all plans. On Enterprise Grid, Slack can refuse deletes with `enterprise_is_restricted`.
+4. **Channels, the admin's DMs, text only.** DMs the admin is not in are never seen. Other people's DMs to the admin only alert. No files, attachments or canvases.
+5. **DM events over Socket Mode are not yet confirmed.** Slack's docs say Socket Mode payloads are "identical to the typical Events API payloads" but do not mention user event subscriptions directly. The self-DM test settles it.
+6. **Not yet run on a real Slack workspace,** on any plan. Slack's help says admin delete is available on all plans. On Enterprise Grid, Slack can refuse deletes with `enterprise_is_restricted`.
 
 Also by design:
 
@@ -226,5 +279,6 @@ Also by design:
 | `... is a directory; copy ossdlp.example.yaml to ossdlp.yaml` | Docker made a folder because `ossdlp.yaml` was missing | Delete the folder, then `cp ossdlp.example.yaml ossdlp.yaml` |
 | Admin channel says `cant_delete_message` | The token's user cannot delete that message | Install the app as an owner or admin, and add that person to the channel |
 | Nothing happens in a channel | The bot is not in it, or the channel is `off` | `/invite @OSS-DLP` and check `channels` in `ossdlp.yaml` |
+| Self-DM test does nothing | The installed app has no `message.im` user event or `im:history` user scope, or was not reinstalled after the manifest changed | Update the manifest, reinstall, copy the new `xoxp-...` token into `.env` |
 | Restore says `channel_not_found` | The bot could not open a DM with the author | Check the app's Messages tab is on (it is in the manifest) |
 | `audit chain BROKEN at row N` | A row was changed or removed after it was written | Keep the database file as evidence and look at row N |

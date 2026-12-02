@@ -17,6 +17,13 @@ vault_expiry_days: 7
 # notify_author is the only mode in this version; nothing is reposted publicly.
 restore: notify_author
 
+# DMs and group DMs of the admin who installed the app (read with the admin's user token).
+# auto:  the admin's own messages with a high-confidence find are removed and replaced by
+#        an "[OSS-DLP] Removed" notice posted as the admin; messages from other people only
+#        alert (their private conversation is never deleted in this version).
+# alert: every find only alerts.  off: DMs are ignored.
+dms: auto
+
 # Per-channel overrides, keyed by channel id. Quote "off": bare off is a YAML boolean.
 channels:
   C0123SUPPORT: alert

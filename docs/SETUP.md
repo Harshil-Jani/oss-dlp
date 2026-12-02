@@ -8,8 +8,14 @@ Time: about 15 minutes. You need to be a **workspace owner or admin** (see
 1. Open https://api.slack.com/apps and choose **Create New App > From a manifest**.
 2. Pick your workspace.
 3. Paste the contents of `ossdlp/connectors/slack/manifest.yaml` (YAML tab) and create.
-4. Review the scopes: bot `channels:history`, `groups:history`, `chat:write`; user
-   `chat:write`. Socket Mode is already on.
+4. Review the scopes: bot `channels:history`, `groups:history`, `chat:write`, `im:write`;
+   user `chat:write`, `im:history`, `mpim:history`. User events `message.im` and
+   `message.mpim` are subscribed. Socket Mode is already on.
+
+The user scopes belong to whoever clicks Install: `im:history` and `mpim:history` let the app
+read that person's DMs and group DMs (and nobody else's), so it can guard them. If you already
+created the app from an older manifest, paste the new one under *App Manifest* and reinstall
+the app, then copy the new user token.
 
 ## 2. Get the three tokens
 
@@ -67,6 +73,17 @@ The log should show `bot user U..., admin user U..., workspace T...` and
 `starting Socket Mode`.
 
 ## 6. Try it
+
+### On your own (self-DM, no channel needed)
+
+1. Open your own DM in Slack (your name in the sidebar).
+2. Paste `AKIA` followed by 16 characters from `A-Z` and `2-7`.
+3. Your message is deleted and replaced, posted as you, by
+   `[OSS-DLP] Removed: this message contained an AWS key ... The original is locked in the vault.`
+4. The OSS-DLP app DMs you what to do next.
+5. `ossdlp audit export` shows the `remove` row (masked value, `dm` in the detail).
+
+### In a channel
 
 Post a fake key in a guarded channel, for example a string made of `AKIA` followed by 16
 characters from `A-Z` and `2-7`. Within a second or two the message should disappear, a

@@ -138,7 +138,7 @@ Every connector doc follows [docs/connectors/TEMPLATE.md](docs/connectors/TEMPLA
 1. **It acts after posting.** People in the channel can see the message for a moment before it goes. It cannot block a message before it is sent in Slack.
 2. **It needs an owner or admin token.** Only owners and admins can delete other people's messages in Slack, so the app must be installed by one.
 3. **New messages only.** It does not scan or clean messages posted before it was running.
-4. **Channels only, text only.** No DMs or group DMs. No files, attachments or canvases.
+4. **Channels and the installing admin's DMs, text only.** Other people's DMs to the admin only alert, never delete. No files, attachments or canvases.
 5. **Not yet run on a real Slack workspace,** on any plan, including Enterprise Grid.
 
 ## Day to day
