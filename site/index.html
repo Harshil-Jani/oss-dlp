@@ -56,6 +56,7 @@
   h2 { font-size: 28px; line-height: 1.25; font-weight: 700; margin: 0 0 12px; }
   h3 { font-size: 18px; font-weight: 700; margin: 0 0 4px; }
   p { margin: 0 0 14px; }
+  video.demo { width: 100%; border-radius: 10px; border: 1px solid var(--line); margin-top: 14px; display: block; }
   .lead { font-size: 20px; color: var(--muted); max-width: 640px; }
   .lead strong { color: var(--ink); font-weight: 500; }
   .btns { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
@@ -136,6 +137,14 @@
       <a class="btn primary" href="https://github.com/Harshil-Jani/oss-dlp#quickstart-free-slack-workspace">Set it up on GitHub</a>
       <a class="btn secondary" href="#deployed">Get it deployed for you</a>
     </div>
+  </div>
+</section>
+
+<section id="demo">
+  <div class="wrap">
+    <h2>See it work</h2>
+    <p>A real run on a free Slack workspace: a key and a PAN get removed in seconds, the author is told what to rotate, and the admin dashboard keeps the proof.</p>
+    <video class="demo" src="assets/demo/end-to-end.mp4" poster="assets/demo/end-to-end-poster.jpg" controls muted playsinline loop preload="metadata"></video>
   </div>
 </section>
 

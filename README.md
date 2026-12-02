@@ -10,7 +10,9 @@ right after they are posted. Free, open source, and it runs on your own server.
 > **Early release (v0).** Slack is the first connector. It passes automated tests against a simulated Slack, but has not yet run on a real Slack workspace. Please [open an issue](https://github.com/Harshil-Jani/oss-dlp/issues) if something breaks.
 
 
-![OSS-DLP removing an AWS key from a Slack DM](assets/demo/slack-selfdm.gif)
+![OSS-DLP end to end: a key and a PAN removed in Slack, the author told to rotate, the admin dashboard keeping the proof](assets/demo/end-to-end.gif)
+
+Full video (39 s): [assets/demo/end-to-end.mp4](assets/demo/end-to-end.mp4)
 
 ## What it does
 
