@@ -1,0 +1,24 @@
+# Run from the repo root:
+#   docker compose -f deploy/docker-compose.yml up -d --build
+# Needs ./.env (copy .env.example) and ./ossdlp.yaml (copy ossdlp.example.yaml).
+name: oss-dlp
+
+services:
+  slack:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: oss-dlp:local
+    env_file: ../.env
+    volumes:
+      - ossdlp-data:/data
+      - ../ossdlp.yaml:/config/ossdlp.yaml:ro
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  ossdlp-data:
