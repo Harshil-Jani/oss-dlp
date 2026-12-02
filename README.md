@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/brand/icon.svg" width="96" height="96" alt="OSS-DLP icon"></p>
+
 # OSS-DLP
 
 **Keep secrets out of Slack.**
