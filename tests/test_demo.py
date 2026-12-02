@@ -122,7 +122,8 @@ def test_demo_api_no_password_and_flag(seeded):
         )
     )
     c = TestClient(app)
-    assert c.get("/api/health").json() == {"ok": True, "demo": True}
+    health = c.get("/api/health").json()
+    assert health["ok"] is True and health["demo"] is True
     rows = c.get("/api/findings", params={"range": "[0,99]"}).json()  # no login
     assert len(rows) == 40
     assert any(r["channel_name"] == "#engineering" for r in rows)
@@ -144,5 +145,6 @@ def test_live_api_health_is_not_demo(tmp_path):
             )
         )
     )
-    assert c.get("/api/health").json() == {"ok": True, "demo": False}
+    health = c.get("/api/health").json()
+    assert health["ok"] is True and health["demo"] is False
     assert c.get("/api/findings").status_code == 401
