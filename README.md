@@ -131,6 +131,7 @@ grouping and no context word ("aadhaar", "card", ...) only alerts the admin. Ful
 | Tool | Status | What it does on a match | Action type |
 |---|---|---|---|
 | Slack | Live | Deletes the message, posts a masked notice | `delete_repost` |
+| Telegram | Live (early) | In groups where the bot is admin: deletes the message, posts a masked notice | `delete_notice` |
 | Chrome extension | Planned | Stops the send in the browser before it happens | `block_pre_send` |
 | Zendesk | Planned | Masks the text inside the ticket comment | `redact_in_place` |
 | Jira | Planned | Edits the comment to mask the value | `redact_in_place` |

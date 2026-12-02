@@ -28,3 +28,9 @@ dms: auto
 channels:
   C0123SUPPORT: alert
   C0123RANDOM: "off"
+
+# Telegram connector (ossdlp telegram). The bot must be a group admin with "Delete messages".
+telegram:
+  mode: auto            # auto | alert | off, for every group the bot is in
+  admin_chat: null      # chat id for alerts and removal notices, or null
+  chats: {}             # per-chat overrides, e.g. "-1001234567890": alert
