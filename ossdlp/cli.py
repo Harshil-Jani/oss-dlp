@@ -104,6 +104,16 @@ def _cmd_slack(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_slack_restore(args: argparse.Namespace) -> int:
+    from ossdlp.connectors.slack.app import restore
+
+    try:
+        return restore(args.id, args.actor, args.reason, args.config)
+    except VaultError as e:
+        print(str(e), file=sys.stderr)
+        return 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="ossdlp", description="OSS-DLP data-leak guard")
     p.add_argument("--db", help="SQLite path (default: $OSSDLP_DB_PATH or data/ossdlp.db)")
@@ -133,6 +143,13 @@ def build_parser() -> argparse.ArgumentParser:
     sl = sub.add_parser("slack", help="run the Slack connector")
     sl.add_argument("--config", help="path to ossdlp.yaml (default: $OSSDLP_CONFIG)")
     sl.set_defaults(func=_cmd_slack)
+
+    r = sub.add_parser("slack-restore", help="send a removed original privately (DM) to its author")
+    r.add_argument("id", help="vault id")
+    r.add_argument("--actor", required=True)
+    r.add_argument("--reason", required=True)
+    r.add_argument("--config", help="path to ossdlp.yaml")
+    r.set_defaults(func=_cmd_slack_restore)
     return p
 
 

@@ -5,6 +5,7 @@ Example::
     mode: auto              # auto | alert | off, applies to every channel the bot is in
     admin_channel: C0ADMIN1 # channel id for alerts; invite the bot to it
     vault_expiry_days: 7
+    restore: notify_author  # the only restore mode in v0: original goes to its author by DM
     channels:               # per-channel overrides, keyed by channel id
       C0SUPPORT: alert
       C0RANDOM: "off"       # quote it: bare off is a YAML boolean
@@ -29,6 +30,9 @@ class Mode(StrEnum):
     OFF = "off"  # ignore the channel
 
 
+RESTORE_MODES = ("notify_author",)
+
+
 class ConfigError(ValueError):
     pass
 
@@ -51,6 +55,7 @@ class SlackConfig:
     admin_channel: str | None = None
     vault_expiry_days: int = 7
     channels: dict[str, Mode] = field(default_factory=dict)
+    restore: str = "notify_author"
 
     def mode_for(self, channel: str) -> Mode:
         return self.channels.get(channel, self.mode)
@@ -60,7 +65,7 @@ class SlackConfig:
         data = data or {}
         if not isinstance(data, dict):
             raise ConfigError("config must be a mapping")
-        known = {"mode", "admin_channel", "vault_expiry_days", "channels"}
+        known = {"mode", "admin_channel", "vault_expiry_days", "channels", "restore"}
         unknown = set(data) - known
         if unknown:
             raise ConfigError(f"unknown config keys: {', '.join(sorted(unknown))}")
@@ -71,16 +76,24 @@ class SlackConfig:
         if not isinstance(expiry, int) or isinstance(expiry, bool) or expiry < 1:
             raise ConfigError("vault_expiry_days must be a whole number of at least 1")
         admin = data.get("admin_channel")
+        restore = str(data.get("restore", "notify_author"))
+        if restore not in RESTORE_MODES:
+            raise ConfigError(
+                f"restore must be one of {', '.join(RESTORE_MODES)} for now, got {restore!r}"
+            )
         return cls(
             mode=_mode(data.get("mode", "auto"), "mode"),
             admin_channel=str(admin) if admin else None,
             vault_expiry_days=expiry,
             channels={str(k): _mode(v, f"channels.{k}") for k, v in channels_raw.items()},
+            restore=restore,
         )
 
     @classmethod
     def load(cls, path: str | None = None) -> SlackConfig:
         p = Path(path or os.environ.get(CONFIG_PATH_ENV, DEFAULT_CONFIG_PATH))
+        if p.is_dir():
+            raise ConfigError(f"{p} is a directory; copy ossdlp.example.yaml to ossdlp.yaml")
         if not p.exists():
             if path:
                 raise ConfigError(f"config file not found: {p}")

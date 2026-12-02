@@ -43,11 +43,13 @@ def _code(e: SlackApiError) -> str:
 class SlackWebClient:
     """Real implementation over slack_sdk."""
 
-    def __init__(self, bot: WebClient, admin: WebClient):
+    def __init__(self, bot: WebClient, admin: WebClient | None):
         self.bot = bot
         self.admin = admin
 
     def delete_message(self, channel: str, ts: str) -> None:
+        if self.admin is None:
+            raise SlackActionError("no_admin_user_token")
         try:
             self.admin.chat_delete(channel=channel, ts=ts)
         except SlackApiError as e:

@@ -11,6 +11,10 @@ Kept free of Bolt so it can be tested with a fake client. For each message:
    admin channel is told why, and the failure is audited.
 4. Otherwise (low confidence, or channel in ``alert``): post an alert to the admin
    channel only.
+
+Restore (``restore``) sends a removed original back to its author in a private DM from
+the bot. It is never reposted to the channel: a bot cannot post as the author, and a
+public repost would re-expose the value to everyone.
 """
 
 from __future__ import annotations
@@ -20,7 +24,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from ossdlp.scanner import Finding, scan
-from ossdlp.store import Store
+from ossdlp.store import Store, VaultError
 
 from . import notices
 from .client import SlackActionError, SlackClient
@@ -244,3 +248,41 @@ class SlackGuard:
         detail = why + (f" admin_alert_error:{err}" if err else "")
         self._audit(m, findings, "alert", "failed" if err else "ok", detail)
         return GuardResult("alerted", why, findings)
+
+    # Restore -------------------------------------------------------------
+
+    def restore(self, vault_id: str, actor: str, reason: str) -> GuardResult:
+        """Send a removed original privately to its author (DM from the bot).
+
+        The unlock itself is audited by the vault (needs actor and reason); the restore
+        writes its own audit row with the outcome.
+        """
+        entry = self.store.vault.unlock(vault_id, actor, reason, tool=TOOL)
+        if not entry.user:
+            raise VaultError("vault entry has no author to restore to")
+        text = notices.restore_dm_text(entry.channel or "", actor, reason, entry.text)
+        detail = f"vault:{vault_id} mode:notify_author actor:{actor} reason:{reason}"
+        try:
+            # A user id as the channel posts to the bot's DM with that user.
+            self.client.post_message(entry.user, text)
+        except SlackActionError as e:
+            self.store.audit.record(
+                tool=TOOL,
+                workspace=entry.workspace,
+                channel=entry.channel,
+                user=entry.user,
+                action="restore",
+                result="failed",
+                detail=f"{detail} error:{e.code}",
+            )
+            return GuardResult("restore_failed", e.code, vault_id=vault_id)
+        self.store.audit.record(
+            tool=TOOL,
+            workspace=entry.workspace,
+            channel=entry.channel,
+            user=entry.user,
+            action="restore",
+            result="ok",
+            detail=detail,
+        )
+        return GuardResult("restored", "sent privately to author", vault_id=vault_id)

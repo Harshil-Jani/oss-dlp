@@ -280,3 +280,45 @@ def test_events_pruned_after_30_days(store):
 
     store.events.claim(tool="slack", workspace="T", channel="C", message_ts="1", content_digest="d")
     assert store.events.prune(now=utcnow() + timedelta(days=31)) == 1
+
+
+def test_restore_sends_original_privately_to_author(store, client):
+    guard = make_guard(store, client)
+    removed = guard.handle_event(msg(f"deploy key {fx.AWS_KEY}", user="UASHA"))
+    client.calls.clear()
+
+    result = guard.restore(removed.vault_id, actor="UADMIN", reason="false positive, test key")
+    assert result.action == "restored"
+    # Exactly one post, addressed to the author's user id (bot DM), never the channel.
+    [(name, channel, text, thread)] = client.calls
+    assert (name, channel, thread) == ("post_message", "UASHA", None)
+    assert fx.AWS_KEY in text and "Only you can see this" in text
+    actions = [(r["action"], r["result"]) for r in store.audit.rows()]
+    assert actions[-2:] == [("vault_unlock", "ok"), ("restore", "ok")]
+    assert fx.AWS_KEY not in str(store.audit.rows())
+
+
+def test_restore_needs_reason(store, client):
+    from ossdlp.store import VaultError
+
+    guard = make_guard(store, client)
+    removed = guard.handle_event(msg(fx.AWS_KEY))
+    client.calls.clear()
+    with pytest.raises(VaultError):
+        guard.restore(removed.vault_id, actor="UADMIN", reason="")
+    assert client.calls == []
+
+
+def test_restore_failure_audited(store, client):
+    guard = make_guard(store, client)
+    removed = guard.handle_event(msg(fx.AWS_KEY))
+    client.fail["post_message"] = "channel_not_found"
+    assert guard.restore(removed.vault_id, "UADMIN", "r").action == "restore_failed"
+    assert store.audit.rows()[-1]["result"] == "failed"
+
+
+def test_restore_repost_mode_not_available():
+    from ossdlp.connectors.slack.config import ConfigError
+
+    with pytest.raises(ConfigError):
+        SlackConfig.from_dict({"restore": "repost"})

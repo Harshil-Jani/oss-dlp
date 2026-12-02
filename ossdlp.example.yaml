@@ -1,0 +1,23 @@
+# Copy to ossdlp.yaml and edit. Channel ids look like C0123ABCD (right-click a channel
+# > View channel details, the id is at the bottom).
+
+# auto:  high-confidence finds are deleted and reposted masked; low-confidence finds
+#        alert the admin channel.
+# alert: every find only alerts the admin channel.
+# off:   the channel is ignored.
+mode: auto
+
+# Where alerts and removal notices go. Invite the bot to this channel.
+admin_channel: C0123ADMIN
+
+# Removed originals are kept encrypted for this many days, then purged.
+vault_expiry_days: 7
+
+# Restoring a removed original sends it privately (DM from the bot) to its author.
+# notify_author is the only mode in this version; nothing is reposted publicly.
+restore: notify_author
+
+# Per-channel overrides, keyed by channel id. Quote "off": bare off is a YAML boolean.
+channels:
+  C0123SUPPORT: alert
+  C0123RANDOM: "off"

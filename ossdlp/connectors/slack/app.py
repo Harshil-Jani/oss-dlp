@@ -94,3 +94,16 @@ def main(config_path: str | None = None) -> None:
         SocketModeHandler(app, env["SLACK_APP_TOKEN"]).start()
     finally:
         stop.set()
+
+
+def restore(vault_id: str, actor: str, reason: str, config_path: str | None = None) -> int:
+    """Send a removed original privately to its author. Needs only the bot token."""
+    token = os.environ.get("SLACK_BOT_TOKEN")
+    if not token:
+        raise SystemExit("missing environment variable: SLACK_BOT_TOKEN")
+    config = SlackConfig.load(config_path)
+    store = Store.open(expiry_days=config.vault_expiry_days)
+    guard = SlackGuard(config, store, SlackWebClient(bot=WebClient(token=token), admin=None))
+    result = guard.restore(vault_id, actor, reason)
+    print(f"{result.action}: {result.reason}")
+    return 0 if result.action == "restored" else 1

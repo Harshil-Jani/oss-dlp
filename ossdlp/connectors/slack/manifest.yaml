@@ -14,6 +14,12 @@ features:
   bot_user:
     display_name: OSS-DLP
     always_online: true
+  # Restoring a removed original sends it to its author as a DM from the bot, which lands
+  # in the app's Messages tab. Read-only, because the bot does not handle replies.
+  app_home:
+    home_tab_enabled: false
+    messages_tab_enabled: true
+    messages_tab_read_only_enabled: true
 oauth_config:
   scopes:
     bot:
@@ -21,8 +27,9 @@ oauth_config:
       - channels:history
       # Read messages in private channels the bot is in (message.groups event).
       - groups:history
-      # Post the masked repost, the private note to the poster (chat.postEphemeral)
-      # and alerts to the admin channel. The bot must be invited to each channel,
+      # Post the masked repost, the private note to the poster (chat.postEphemeral),
+      # alerts to the admin channel, and restore DMs to an author (chat.postMessage
+      # with the user id as channel). The bot must be invited to each channel,
       # including the admin channel; chat:write.public is deliberately not requested.
       - chat:write
     user:

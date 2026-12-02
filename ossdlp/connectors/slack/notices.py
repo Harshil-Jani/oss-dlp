@@ -106,3 +106,14 @@ def remove_failed_admin_text(
         f"containing {describe(findings)}. Slack said `{error}`. Check that the admin user "
         "token belongs to a workspace owner or admin who is a member of this channel."
     )
+
+
+def restore_dm_text(channel: str, actor: str, reason: str, original: str) -> str:
+    where = f" in <#{channel}>" if channel else ""
+    fenced = original.replace("```", "` ` `")
+    return (
+        f"An admin ({actor}) restored the message of yours that was removed{where}. "
+        f"Reason given: {reason}.\n"
+        "Only you can see this. If it is safe to share, you can post it again yourself.\n"
+        f"```{fenced}```"
+    )
