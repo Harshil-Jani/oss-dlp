@@ -62,7 +62,26 @@ class EventLedger:
             return False
         return True
 
+    def record_posted(self, *, tool: str, workspace: str | None, channel: str, ts: str) -> None:
+        """Remember a message the guard posted itself, so its echo is never scanned."""
+        with connect(self.db_path) as conn:
+            conn.execute(
+                "INSERT OR IGNORE INTO posted (tool, workspace, channel, ts, created_at)"
+                " VALUES (?, ?, ?, ?, ?)",
+                (tool, workspace or "", channel, ts, utcnow().isoformat()),
+            )
+
+    def was_posted(self, *, tool: str, workspace: str | None, channel: str, ts: str) -> bool:
+        with connect(self.db_path) as conn:
+            row = conn.execute(
+                "SELECT 1 FROM posted WHERE tool=? AND workspace=? AND channel=? AND ts=?",
+                (tool, workspace or "", channel, ts),
+            ).fetchone()
+        return row is not None
+
     def prune(self, days: int = DEFAULT_RETENTION_DAYS, *, now: datetime | None = None) -> int:
         cutoff = ((now or utcnow()) - timedelta(days=days)).isoformat()
         with connect(self.db_path) as conn:
-            return conn.execute("DELETE FROM events WHERE created_at < ?", (cutoff,)).rowcount
+            n = conn.execute("DELETE FROM events WHERE created_at < ?", (cutoff,)).rowcount
+            n += conn.execute("DELETE FROM posted WHERE created_at < ?", (cutoff,)).rowcount
+        return n

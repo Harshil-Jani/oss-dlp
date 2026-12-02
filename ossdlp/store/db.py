@@ -62,6 +62,17 @@ CREATE UNIQUE INDEX IF NOT EXISTS events_source_event_id
     ON events (tool, workspace, source_event_id) WHERE source_event_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS events_created_at ON events (created_at);
 
+-- Messages the guard itself posted with the admin USER token (DM reposts). Those come
+-- back as ordinary user messages, so they are recognised by (channel, ts) and skipped.
+CREATE TABLE IF NOT EXISTS posted (
+    tool        TEXT NOT NULL,
+    workspace   TEXT NOT NULL DEFAULT '',
+    channel     TEXT NOT NULL,
+    ts          TEXT NOT NULL,
+    created_at  TEXT NOT NULL,
+    PRIMARY KEY (tool, workspace, channel, ts)
+);
+
 CREATE TRIGGER IF NOT EXISTS audit_no_update BEFORE UPDATE ON audit
 BEGIN SELECT RAISE(ABORT, 'audit log is append-only'); END;
 
