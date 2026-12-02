@@ -12,3 +12,4 @@ data/
 ossdlp.yaml
 dist/
 .run/
+node_modules/
