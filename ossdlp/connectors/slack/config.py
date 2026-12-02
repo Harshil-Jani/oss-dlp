@@ -72,7 +72,10 @@ class SlackConfig:
         data = data or {}
         if not isinstance(data, dict):
             raise ConfigError("config must be a mapping")
-        known = {"mode", "admin_channel", "vault_expiry_days", "channels", "restore", "dms"}
+        # "telegram" belongs to the Telegram connector (ossdlp/connectors/telegram/config.py).
+        known = {
+            "mode", "admin_channel", "vault_expiry_days", "channels", "restore", "dms", "telegram",
+        }  # fmt: skip
         unknown = set(data) - known
         if unknown:
             raise ConfigError(f"unknown config keys: {', '.join(sorted(unknown))}")
