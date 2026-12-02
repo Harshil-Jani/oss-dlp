@@ -9,7 +9,9 @@ import threading
 from slack_bolt import App
 from slack_bolt.adapter.socket_mode import SocketModeHandler
 from slack_sdk import WebClient
+from slack_sdk.errors import SlackApiError, SlackClientError
 
+from ossdlp.health import touch_heartbeat
 from ossdlp.store import Store
 
 from .client import SlackWebClient
@@ -20,12 +22,16 @@ log = logging.getLogger(__name__)
 
 REQUIRED_ENV = ("SLACK_BOT_TOKEN", "SLACK_APP_TOKEN", "SLACK_ADMIN_USER_TOKEN")
 PURGE_INTERVAL_SECONDS = 3600
+HEARTBEAT_SECONDS = 30
 
 
 def _env() -> dict[str, str]:
     missing = [k for k in REQUIRED_ENV if not os.environ.get(k)]
     if missing:
-        raise SystemExit(f"missing environment variables: {', '.join(missing)}")
+        raise SystemExit(
+            f"error: missing environment variables: {', '.join(missing)}. "
+            "Set them in .env (see docs/SETUP.md)."
+        )
     return {k: os.environ[k] for k in REQUIRED_ENV}
 
 
@@ -39,6 +45,31 @@ def _purge_loop(store: Store, stop: threading.Event) -> None:
         except Exception:
             log.exception("vault purge failed")
         stop.wait(PURGE_INTERVAL_SECONDS)
+
+
+def _heartbeat_loop(handler: SocketModeHandler, stop: threading.Event) -> None:
+    """Touch the heartbeat file while the Socket Mode connection is up."""
+    while not stop.is_set():
+        try:
+            if handler.client.is_connected():
+                touch_heartbeat()
+        except Exception:
+            log.debug("heartbeat check failed", exc_info=True)
+        stop.wait(HEARTBEAT_SECONDS)
+
+
+def _slack_error(e: SlackClientError, which: str) -> SystemExit:
+    """One readable line instead of a traceback. Never includes the token."""
+    if isinstance(e, SlackApiError):
+        code = e.response.get("error") if e.response is not None else None
+        hint = {
+            "invalid_auth": "the token is wrong or was revoked",
+            "not_authed": "no token was sent",
+            "account_inactive": "the app was uninstalled or the user deactivated",
+            "token_revoked": "the token was revoked; reinstall the app",
+        }.get(str(code), "see https://api.slack.com/methods for the error code")
+        return SystemExit(f"error: Slack rejected {which}: {code} ({hint})")
+    return SystemExit(f"error: cannot reach Slack with {which}: {type(e).__name__}: {e}")
 
 
 def _names(store: Store, bot: WebClient, admin: WebClient):
@@ -113,10 +144,18 @@ def main(config_path: str | None = None) -> None:
     store = Store.open(expiry_days=config.vault_expiry_days)
     stop = threading.Event()
     threading.Thread(target=_purge_loop, args=(store, stop), daemon=True).start()
-    app, _ = build(config, store, env)
-    log.info("starting Socket Mode, default mode %s", config.mode.value)
     try:
-        SocketModeHandler(app, env["SLACK_APP_TOKEN"]).start()
+        app, _ = build(config, store, env)
+    except SlackClientError as e:
+        stop.set()
+        raise _slack_error(e, "SLACK_BOT_TOKEN or SLACK_ADMIN_USER_TOKEN") from None
+    log.info("starting Socket Mode, default mode %s", config.mode.value)
+    handler = SocketModeHandler(app, env["SLACK_APP_TOKEN"])
+    threading.Thread(target=_heartbeat_loop, args=(handler, stop), daemon=True).start()
+    try:
+        handler.start()
+    except SlackClientError as e:
+        raise _slack_error(e, "SLACK_APP_TOKEN") from None
     finally:
         stop.set()
 

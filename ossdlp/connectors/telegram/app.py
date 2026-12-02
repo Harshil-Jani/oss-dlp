@@ -7,6 +7,7 @@ import os
 import threading
 import time
 
+from ossdlp.health import touch_heartbeat
 from ossdlp.store import Store
 
 from .client import BotApi, HttpBotApi, TelegramError
@@ -63,11 +64,24 @@ def main(config_path: str | None = None) -> None:
     )
     token = os.environ.get("TELEGRAM_BOT_TOKEN")
     if not token:
-        raise SystemExit("missing environment variable: TELEGRAM_BOT_TOKEN")
+        raise SystemExit(
+            "error: missing environment variable: TELEGRAM_BOT_TOKEN. "
+            "Set it in .env (see docs/connectors/telegram.md)."
+        )
     config = TelegramConfig.load(config_path)
     store = Store.open(expiry_days=config.vault_expiry_days)
     api = HttpBotApi(token)
-    me = api.get_me()
+    try:
+        me = api.get_me()
+    except TelegramError as e:
+        hint = {
+            401: "the token is wrong or was revoked; get it from @BotFather",
+            404: "the token is malformed; get it from @BotFather",
+            0: "check the network or proxy",
+        }.get(e.code, "see the Telegram Bot API error list")
+        raise SystemExit(
+            f"error: Telegram rejected TELEGRAM_BOT_TOKEN: {e.short} ({hint})"
+        ) from None
     log.info(
         "telegram bot @%s (id %s), default mode %s",
         me.get("username"),
@@ -75,6 +89,7 @@ def main(config_path: str | None = None) -> None:
         config.mode.value,
     )
     guard = TelegramGuard(config, store, api, bot_id=me.get("id"))
+    touch_heartbeat()
     stop = threading.Event()
     threading.Thread(target=_purge_loop, args=(store, stop), daemon=True).start()
     offset: int | None = None
@@ -83,6 +98,7 @@ def main(config_path: str | None = None) -> None:
         while True:
             try:
                 offset = poll_once(api, guard, offset)
+                touch_heartbeat()
                 backoff = 1.0
             except TelegramError as e:
                 if e.code == 409:

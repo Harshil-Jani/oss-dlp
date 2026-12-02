@@ -1,0 +1,98 @@
+"""Things the Docker deployment relies on: the unauthenticated health route, the
+healthcheck command, and readable connector errors instead of tracebacks."""
+
+import os
+import time
+
+import pytest
+from fastapi.testclient import TestClient
+
+from ossdlp import __version__
+from ossdlp.api import ApiDeps, create_app
+from ossdlp.api.auth import AdminAuth
+from ossdlp.cli import main
+
+
+def test_api_health_needs_no_login_and_reports_version(store):
+    app = create_app(ApiDeps(store=store, auth=AdminAuth("x" * 16), dist_dir=None))
+    r = TestClient(app, base_url="http://127.0.0.1").get("/api/health")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["ok"] is True and body["version"] == __version__
+
+
+def test_healthcheck_heartbeat(tmp_path, capsys):
+    hb = tmp_path / "hb"
+    assert main(["healthcheck", "--heartbeat", "--file", str(hb)]) == 1
+    hb.write_text("1")
+    assert main(["healthcheck", "--heartbeat", "--file", str(hb)]) == 0
+    old = time.time() - 600
+    os.utime(hb, (old, old))
+    assert main(["healthcheck", "--heartbeat", "--file", str(hb), "--max-age", "120"]) == 1
+    assert "old" in capsys.readouterr().err
+
+
+def test_healthcheck_admin_down_is_unhealthy(capsys):
+    assert main(["healthcheck", "--port", "1"]) == 1
+    assert "unhealthy" in capsys.readouterr().err
+
+
+def test_slack_missing_tokens_is_one_line(monkeypatch):
+    for k in ("SLACK_BOT_TOKEN", "SLACK_APP_TOKEN", "SLACK_ADMIN_USER_TOKEN"):
+        monkeypatch.delenv(k, raising=False)
+    with pytest.raises(SystemExit) as e:
+        main(["slack"])
+    assert "missing environment variables: SLACK_BOT_TOKEN" in str(e.value)
+
+
+def test_slack_rejected_token_is_one_line_without_the_token(monkeypatch, tmp_path):
+    from slack_sdk.errors import SlackApiError
+
+    from ossdlp.connectors.slack import app as slack_app
+
+    monkeypatch.setenv("SLACK_BOT_TOKEN", "xoxb-dummy")
+    monkeypatch.setenv("SLACK_APP_TOKEN", "xapp-dummy")
+    monkeypatch.setenv("SLACK_ADMIN_USER_TOKEN", "xoxp-dummy")
+    monkeypatch.setenv("OSSDLP_DB_PATH", str(tmp_path / "db.sqlite"))
+    monkeypatch.setenv("OSSDLP_VAULT_KEY", "A" * 43)
+    monkeypatch.setenv("OSSDLP_HMAC_KEY", "A" * 43)
+
+    def boom(*a, **k):
+        raise SlackApiError("invalid_auth", {"ok": False, "error": "invalid_auth"})
+
+    monkeypatch.setattr(slack_app, "build", boom)
+    with pytest.raises(SystemExit) as e:
+        slack_app.main(None)
+    msg = str(e.value)
+    assert "invalid_auth" in msg and "dummy" not in msg
+
+
+def test_telegram_rejected_token_is_one_line_without_the_token(monkeypatch, tmp_path):
+    from ossdlp.connectors.telegram import app as tg_app
+    from ossdlp.connectors.telegram.client import TelegramError
+
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123:dummy")
+    monkeypatch.setenv("OSSDLP_DB_PATH", str(tmp_path / "db.sqlite"))
+    monkeypatch.setenv("OSSDLP_VAULT_KEY", "A" * 43)
+    monkeypatch.setenv("OSSDLP_HMAC_KEY", "A" * 43)
+
+    class Api:
+        def __init__(self, token):
+            pass
+
+        def get_me(self):
+            raise TelegramError(401, "Unauthorized")
+
+    monkeypatch.setattr(tg_app, "HttpBotApi", Api)
+    with pytest.raises(SystemExit) as e:
+        tg_app.main(None)
+    msg = str(e.value)
+    assert "401 Unauthorized" in msg and "dummy" not in msg
+
+
+def test_config_path_that_is_a_directory_is_one_line(monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123:dummy")
+    cfg = tmp_path / "ossdlp.yaml"
+    cfg.mkdir()  # what Docker creates when the mounted file is missing
+    assert main(["telegram", "--config", str(cfg)]) == 2
+    assert "is a directory" in capsys.readouterr().err
