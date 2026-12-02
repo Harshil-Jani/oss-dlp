@@ -89,5 +89,6 @@ docker compose -f deploy/docker-compose.yml exec slack ossdlp audit verify
 | Check the audit log was not altered | `ossdlp audit verify` |
 | Purge expired originals now (also runs hourly) | `ossdlp vault purge` |
 | Read one removed original | `ossdlp vault unlock <vault id> --actor you@example.com --reason "ticket 123"` |
+| Give a removed original back to its author (private DM, never public) | `ossdlp slack-restore <vault id> --actor you@example.com --reason "false positive"` |
 
-Every unlock attempt, allowed or refused, is written to the audit log.
+Every unlock attempt, allowed or refused, and every restore is written to the audit log.
