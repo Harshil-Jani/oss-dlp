@@ -183,3 +183,43 @@ def test_export_csv(store):
     assert lines[0].startswith("id,ts,tool,workspace,channel,user,entity_type,action,result")
     assert "XXXXXX234F" in lines[1]
     assert "ABCPE1234F" not in buf.getvalue()
+
+
+def test_each_row_carries_schema_version_in_hash(store, db_path):
+    store.audit.record(tool="t", action="a", result="r", attrs={"b": 2, "a": 1})
+    [row] = store.audit.rows()
+    assert row["schema_version"] == 1
+    assert row["attrs"] == '{"a":1,"b":2}'
+    assert store.audit.verify_chain().ok
+    # Changing the version of a row breaks the chain, because the version is hashed.
+    with sqlite3.connect(db_path) as conn:
+        conn.execute("DROP TRIGGER audit_no_update")
+        conn.execute("UPDATE audit SET schema_version=2 WHERE id=1")
+    assert store.audit.verify_chain().first_bad_id == 1
+
+
+def test_tampered_attrs_detected(store, db_path):
+    store.audit.record(tool="t", action="a", result="r", attrs={"policy": "v1"})
+    store.audit.record(tool="t", action="a", result="r")
+    with sqlite3.connect(db_path) as conn:
+        conn.execute("DROP TRIGGER audit_no_update")
+        conn.execute("""UPDATE audit SET attrs='{"policy":"v2"}' WHERE id=1""")
+    assert store.audit.verify_chain().first_bad_id == 1
+
+
+def test_future_version_rows_verify_with_their_own_hasher(store, db_path, monkeypatch):
+    """Simulates a later release adding schema v2: old v1 rows still verify."""
+    from ossdlp.store import audit as audit_mod
+
+    store.audit.record(tool="t", action="old", result="r")
+
+    def hash_v2(prev, values, attrs):
+        return audit_mod._hash_v1(prev, values, attrs)[::-1]
+
+    monkeypatch.setitem(audit_mod._HASHERS, 2, hash_v2)
+    monkeypatch.setattr(audit_mod, "SCHEMA_VERSION", 2)
+    store.audit.record(tool="t", action="new", result="r")
+    rows = store.audit.rows()
+    assert [r["schema_version"] for r in rows] == [1, 2]
+    status = store.audit.verify_chain()
+    assert status.ok and status.rows == 2

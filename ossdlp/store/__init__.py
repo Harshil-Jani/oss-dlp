@@ -6,12 +6,14 @@ from dataclasses import dataclass
 
 from .audit import AuditLog, ChainStatus
 from .db import default_db_path
+from .events import EventLedger
 from .keys import load_hmac_key, load_vault_key
 from .vault import DEFAULT_EXPIRY_DAYS, Vault, VaultEntry, VaultError
 
 __all__ = [
     "AuditLog",
     "ChainStatus",
+    "EventLedger",
     "Store",
     "Vault",
     "VaultEntry",
@@ -23,6 +25,7 @@ __all__ = [
 class Store:
     audit: AuditLog
     vault: Vault
+    events: EventLedger
 
     @classmethod
     def open(
@@ -42,4 +45,4 @@ class Store:
             audit,
             expiry_days=expiry_days,
         )
-        return cls(audit=audit, vault=vault)
+        return cls(audit=audit, vault=vault, events=EventLedger(path))

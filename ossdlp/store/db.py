@@ -39,9 +39,28 @@ CREATE TABLE IF NOT EXISTS audit (
     masked_snippet  TEXT,
     fingerprint     TEXT,
     detail          TEXT,
+    attrs           TEXT,
+    schema_version  INTEGER NOT NULL,
     prev_hash       TEXT NOT NULL,
     row_hash        TEXT NOT NULL
 );
+
+-- Processed Slack events, so a restart or a Slack retry never acts twice.
+-- Holds ids and an HMAC digest only, never message text. Pruned after 30 days.
+CREATE TABLE IF NOT EXISTS events (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at      TEXT NOT NULL,
+    tool            TEXT NOT NULL,
+    workspace       TEXT NOT NULL DEFAULT '',
+    source_event_id TEXT,
+    channel         TEXT NOT NULL,
+    message_ts      TEXT NOT NULL,
+    content_digest  TEXT NOT NULL,
+    UNIQUE (tool, workspace, channel, message_ts, content_digest)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS events_source_event_id
+    ON events (tool, workspace, source_event_id) WHERE source_event_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS events_created_at ON events (created_at);
 
 CREATE TRIGGER IF NOT EXISTS audit_no_update BEFORE UPDATE ON audit
 BEGIN SELECT RAISE(ABORT, 'audit log is append-only'); END;
