@@ -1,0 +1,93 @@
+"""Run the Slack guard over Socket Mode (no public URL needed)."""
+
+from __future__ import annotations
+
+import logging
+import os
+import threading
+
+from slack_bolt import App
+from slack_bolt.adapter.socket_mode import SocketModeHandler
+from slack_sdk import WebClient
+
+from maskline.store import Store
+
+from .client import SlackWebClient
+from .config import SlackConfig
+from .guard import SlackGuard
+
+log = logging.getLogger(__name__)
+
+REQUIRED_ENV = ("SLACK_BOT_TOKEN", "SLACK_APP_TOKEN", "SLACK_ADMIN_USER_TOKEN")
+PURGE_INTERVAL_SECONDS = 3600
+
+
+def _env() -> dict[str, str]:
+    missing = [k for k in REQUIRED_ENV if not os.environ.get(k)]
+    if missing:
+        raise SystemExit(f"missing environment variables: {', '.join(missing)}")
+    return {k: os.environ[k] for k in REQUIRED_ENV}
+
+
+def _purge_loop(store: Store, stop: threading.Event) -> None:
+    while not stop.is_set():
+        try:
+            n = store.vault.purge_expired()
+            if n:
+                log.info("purged %d expired vault entries", n)
+        except Exception:
+            log.exception("vault purge failed")
+        stop.wait(PURGE_INTERVAL_SECONDS)
+
+
+def build(config: SlackConfig, store: Store, env: dict[str, str]) -> tuple[App, SlackGuard]:
+    app = App(token=env["SLACK_BOT_TOKEN"])
+    auth = app.client.auth_test()
+    admin = WebClient(token=env["SLACK_ADMIN_USER_TOKEN"])
+    admin_auth = admin.auth_test()
+    log.info(
+        "bot user %s, admin user %s, workspace %s",
+        auth.get("user_id"),
+        admin_auth.get("user_id"),
+        auth.get("team_id"),
+    )
+    guard = SlackGuard(
+        config,
+        store,
+        SlackWebClient(bot=app.client, admin=admin),
+        bot_user_id=auth.get("user_id"),
+        bot_id=auth.get("bot_id"),
+        workspace=auth.get("team_id"),
+    )
+
+    @app.event("message")
+    def on_message(event, context):  # noqa: ANN001 (Bolt injects these)
+        result = guard.handle_event(event, team_id=context.get("team_id"))
+        if result.action not in ("ignored", "clean"):
+            log.info(
+                "%s in %s: %s %s",
+                result.action,
+                event.get("channel"),
+                [f.entity_type for f in result.findings],
+                result.reason,
+            )
+
+    return app, guard
+
+
+def main(config_path: str | None = None) -> None:
+    logging.basicConfig(
+        level=os.environ.get("MASKLINE_LOG_LEVEL", "INFO"),
+        format="%(asctime)s %(levelname)s %(name)s %(message)s",
+    )
+    env = _env()
+    config = SlackConfig.load(config_path)
+    store = Store.open(expiry_days=config.vault_expiry_days)
+    stop = threading.Event()
+    threading.Thread(target=_purge_loop, args=(store, stop), daemon=True).start()
+    app, _ = build(config, store, env)
+    log.info("starting Socket Mode, default mode %s", config.mode.value)
+    try:
+        SocketModeHandler(app, env["SLACK_APP_TOKEN"]).start()
+    finally:
+        stop.set()

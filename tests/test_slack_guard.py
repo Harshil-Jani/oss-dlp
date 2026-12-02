@@ -1,0 +1,223 @@
+import pytest
+
+from maskline.connectors.slack import SlackConfig, SlackGuard
+from maskline.connectors.slack.config import Mode
+from tests import fixtures as fx
+from tests.fakes import FakeSlackClient
+
+BOT_USER = "UBOT"
+BOT_ID = "BBOT"
+ADMIN = "CADMIN"
+
+
+@pytest.fixture
+def client():
+    return FakeSlackClient()
+
+
+def make_guard(store, client, **cfg):
+    config = SlackConfig.from_dict({"admin_channel": ADMIN, **cfg})
+    return SlackGuard(config, store, client, bot_user_id=BOT_USER, bot_id=BOT_ID, workspace="T1")
+
+
+def msg(text, *, channel="C1", user="U1", ts="1700000000.000100", **extra):
+    return {"type": "message", "channel": channel, "user": user, "text": text, "ts": ts, **extra}
+
+
+def test_secret_in_channel_full_flow(store, client):
+    guard = make_guard(store, client)
+    result = guard.handle_event(msg(f"prod key {fx.AWS_KEY} pls"))
+
+    assert result.action == "removed"
+    assert client.names() == ["delete_message", "post_message", "post_ephemeral", "post_message"]
+    assert client.calls[0] == ("delete_message", "C1", "1700000000.000100")
+    _, ch, text, thread = client.calls[1]
+    assert (ch, thread) == ("C1", None)
+    assert text == "<@U1>'s message was removed: it contained an AWS key `AKIA****WXYZ`."
+    _, ch, user, note, _ = client.calls[2]
+    assert (ch, user) == ("C1", "U1")
+    assert "IAM" in note and "7 days" in note
+    assert client.calls[3][1] == ADMIN
+    assert result.vault_id in client.calls[3][2]
+
+    # Nothing sent to Slack contains the raw key.
+    assert all(fx.AWS_KEY not in str(c) for c in client.calls)
+
+    # Vault holds the original, unlockable with a logged reason.
+    entry = store.vault.unlock(result.vault_id, "UADMIN", "verify test")
+    assert entry.text == f"prod key {fx.AWS_KEY} pls"
+
+    rows = store.audit.rows()
+    remove = [r for r in rows if r["action"] == "remove"]
+    assert len(remove) == 1
+    r = remove[0]
+    assert (r["tool"], r["workspace"], r["channel"], r["user"]) == ("slack", "T1", "C1", "U1")
+    assert (r["entity_type"], r["result"]) == ("aws_access_key_id", "ok")
+    assert r["masked_snippet"] == "AKIA************WXYZ"
+    assert r["fingerprint"] == store.audit.fingerprint(fx.AWS_KEY)
+    assert fx.AWS_KEY not in str(rows)
+    assert store.audit.verify_chain().ok
+
+
+def test_thread_reply_keeps_thread_ts(store, client):
+    guard = make_guard(store, client)
+    event = msg("card 4111 1111 1111 1111", ts="1700000005.000200", thread_ts="1700000000.000100")
+    assert guard.handle_event(event).action == "removed"
+    assert client.calls[0] == ("delete_message", "C1", "1700000005.000200")
+    assert client.calls[1][3] == "1700000000.000100"
+    assert client.calls[2][4] == "1700000000.000100"
+
+
+def test_thread_parent_reposts_top_level(store, client):
+    guard = make_guard(store, client)
+    ts = "1700000000.000100"
+    guard.handle_event(msg(fx.GITHUB_PAT, ts=ts, thread_ts=ts))
+    assert client.calls[1][3] is None
+
+
+def test_edit_containing_secret(store, client):
+    guard = make_guard(store, client)
+    assert guard.handle_event(msg("here is the key")).action == "clean"
+    edit = {
+        "type": "message",
+        "subtype": "message_changed",
+        "channel": "C1",
+        "hidden": True,
+        "ts": "1700000009.000000",
+        "message": {
+            "type": "message",
+            "user": "U1",
+            "text": f"here is the key {fx.STRIPE_LIVE}",
+            "ts": "1700000000.000100",
+            "thread_ts": "1699999999.000001",
+            "edited": {"user": "U1", "ts": "1700000009.000000"},
+        },
+        "previous_message": {"user": "U1", "text": "here is the key", "ts": "1700000000.000100"},
+    }
+    result = guard.handle_event(edit)
+    assert result.action == "removed"
+    assert client.calls[0] == ("delete_message", "C1", "1700000000.000100")
+    assert client.calls[1][2].startswith("<@U1>'s edited message was removed")
+    assert client.calls[1][3] == "1699999999.000001"
+
+
+def test_unfurl_or_redelivery_handled_once(store, client):
+    guard = make_guard(store, client, mode="alert")
+    event = msg(f"PAN ABCPE1234F {fx.JWT}")
+    assert guard.handle_event(event).action == "alerted"
+    assert guard.handle_event(event).reason == "already handled"
+    unfurl = {"type": "message", "subtype": "message_changed", "channel": "C1", "message": event}
+    assert guard.handle_event(unfurl).reason == "already handled"
+    assert client.names() == ["post_message"]
+
+
+@pytest.mark.parametrize(
+    "event",
+    [
+        msg(fx.AWS_KEY, user=BOT_USER),  # our own user id
+        msg(fx.AWS_KEY, bot_id=BOT_ID),  # our own bot id
+        msg(fx.AWS_KEY, user="UOTHER", bot_id="BOTHER"),  # another bot or integration
+        {"type": "message", "subtype": "bot_message", "channel": "C1", "bot_id": "B2",
+         "text": fx.AWS_KEY, "ts": "1.1"},
+        {"type": "message", "subtype": "message_deleted", "channel": "C1", "ts": "1.2",
+         "previous_message": {"user": "U1", "text": fx.AWS_KEY, "ts": "1.1"}},
+        {"type": "message", "subtype": "channel_join", "channel": "C1", "user": "U1",
+         "text": "joined", "ts": "1.3"},
+        {"type": "message", "subtype": "message_changed", "channel": "C1",
+         "message": {"bot_id": BOT_ID, "text": fx.AWS_KEY, "ts": "1.4"}},
+    ],
+)  # fmt: skip
+def test_bot_and_system_messages_ignored(store, client, event):
+    result = make_guard(store, client).handle_event(event)
+    assert result.action == "ignored"
+    assert client.calls == []
+    assert store.audit.rows() == []
+
+
+def test_own_repost_does_not_loop(store, client):
+    guard = make_guard(store, client)
+    guard.handle_event(msg(fx.AWS_KEY))
+    repost_text = client.calls[1][2]
+    n = len(client.calls)
+    # Slack echoes the bot's repost back as a message event with bot_id set.
+    echo = msg(repost_text, user=BOT_USER, bot_id=BOT_ID, ts="1700000001.000000")
+    assert guard.handle_event(echo).action == "ignored"
+    assert len(client.calls) == n
+
+
+def test_low_confidence_alerts_only(store, client):
+    guard = make_guard(store, client)
+    result = guard.handle_event(msg(f"ref {fx.aadhaar()} done"))
+    assert result.action == "alerted"
+    assert client.names() == ["post_message"]
+    ch, text = client.calls[0][1], client.calls[0][2]
+    assert ch == ADMIN
+    assert "low confidence" in text and "XXXXXXXX" in text
+    assert fx.aadhaar() not in text
+    [row] = store.audit.rows()
+    assert (row["action"], row["result"], row["entity_type"]) == ("alert", "ok", "aadhaar")
+    assert store.vault.count() == 0
+
+
+def test_alert_mode_channel_does_not_delete(store, client):
+    guard = make_guard(store, client, channels={"C1": "alert"})
+    assert guard.handle_event(msg(fx.AWS_KEY)).action == "alerted"
+    assert client.names() == ["post_message"]
+    assert client.calls[0][1] == ADMIN
+
+
+def test_channel_set_to_off(store, client):
+    guard = make_guard(store, client, channels={"C1": Mode.OFF.value})
+    assert guard.handle_event(msg(fx.AWS_KEY)).reason == "channel off"
+    assert client.calls == [] and store.audit.rows() == []
+    # Other channels still guarded.
+    assert guard.handle_event(msg(fx.AWS_KEY, channel="C2")).action == "removed"
+
+
+def test_delete_failure_does_not_claim_removal(store, client):
+    client.fail["delete_message"] = "cant_delete_message"
+    guard = make_guard(store, client)
+    result = guard.handle_event(msg(fx.AWS_KEY))
+    assert result.action == "remove_failed"
+    assert client.names() == ["delete_message", "post_message"]
+    assert client.calls[1][1] == ADMIN
+    assert "cant_delete_message" in client.calls[1][2]
+    assert "was removed" not in client.calls[1][2]
+    assert store.vault.count() == 0
+    [row] = store.audit.rows()
+    assert row["result"] == "delete_failed"
+    assert "cant_delete_message" in row["detail"]
+
+
+def test_repost_failure_is_audited(store, client):
+    client.fail["post_ephemeral"] = "user_not_in_channel"
+    result = make_guard(store, client).handle_event(msg(fx.AWS_KEY))
+    assert result.action == "removed"
+    [row] = [r for r in store.audit.rows() if r["action"] == "remove"]
+    assert "ephemeral_error:user_not_in_channel" in row["detail"]
+
+
+def test_multiple_findings_one_vault_row_one_audit_row_each(store, client):
+    text = f"PAN ABCPE1234F, key {fx.AWS_KEY}, aadhaar {fx.group4(fx.aadhaar())}"
+    result = make_guard(store, client).handle_event(msg(text))
+    assert result.action == "removed"
+    assert store.vault.count() == 1
+    rows = [r for r in store.audit.rows() if r["action"] == "remove"]
+    assert [r["entity_type"] for r in rows] == ["pan", "aws_access_key_id", "aadhaar"]
+    assert "a PAN `XXXXXX234F`" in client.calls[1][2]
+
+
+def test_repost_never_echoes_message_body(store, client):
+    make_guard(store, client).handle_event(msg(f"customer Riya Sharma, key {fx.AWS_KEY}"))
+    assert all("Riya" not in str(c) for c in client.calls)
+
+
+def test_no_admin_channel_still_removes(store, client):
+    config = SlackConfig.from_dict({})
+    guard = SlackGuard(config, store, client, bot_user_id=BOT_USER)
+    assert guard.handle_event(msg(fx.AWS_KEY)).action == "removed"
+    assert client.names() == ["delete_message", "post_message", "post_ephemeral"]
+    low = guard.handle_event(msg(f"ref {fx.aadhaar()}", ts="2.0"))
+    assert low.action == "alerted"
+    row = store.audit.rows()[-1]
+    assert row["result"] == "failed" and "no_admin_channel" in row["detail"]
