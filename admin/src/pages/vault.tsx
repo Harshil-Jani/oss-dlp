@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dialog"
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
-import { EntityBadge, Mono, PageHeader, Where, Who } from "@/components/common"
+import { EntityBadge, Mono, PageHeader, ToolBadge, Where, Who } from "@/components/common"
 import { apiPost, errorMessage, formatTs } from "@/lib/api"
 
 type Mode = "unlock" | "restore"
@@ -116,7 +116,7 @@ const ReasonDialog = ({
 }
 
 const RowActions = () => {
-  const record = useRecordContext<{ id: string; user?: string; user_name?: string }>()
+  const record = useRecordContext<{ id: string; user?: string; user_name?: string; tool?: string }>()
   const [mode, setMode] = useState<Mode | null>(null)
   if (!record) return null
   return (
@@ -124,9 +124,15 @@ const RowActions = () => {
       <Button variant="outline" size="sm" onClick={() => setMode("unlock")}>
         Unlock
       </Button>
-      <Button variant="outline" size="sm" onClick={() => setMode("restore")}>
-        Restore
-      </Button>
+      {record.tool === "slack" ? (
+        <Button variant="outline" size="sm" onClick={() => setMode("restore")}>
+          Restore
+        </Button>
+      ) : (
+        <Button variant="outline" size="sm" disabled title="Restore is available for Slack only for now">
+          Restore
+        </Button>
+      )}
       {mode ? (
         <ReasonDialog
           mode={mode}
@@ -152,6 +158,7 @@ export const VaultList = () => (
         <DataTable.Col source="entity_types" label="Contained" disableSort render={(r) => (
           <div className="flex flex-wrap gap-1">{(r.entity_types as string[]).map((t) => <EntityBadge key={t} type={t} />)}</div>
         )} />
+        <DataTable.Col source="tool" label="Tool" render={(r) => <ToolBadge tool={r.tool} />} />
         <DataTable.Col source="channel" label="Where" render={(r) => <Where r={r} />} />
         <DataTable.Col source="user" label="Author" render={(r) => <Who r={r} />} />
         <DataTable.Col source="expires_at" label="Expires" render={(r) => <span className="whitespace-nowrap text-muted-foreground">{formatTs(r.expires_at)}</span>} />

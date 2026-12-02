@@ -107,8 +107,59 @@ const ConnectorCard = ({ c }: { c: Connector }) => (
   </Card>
 )
 
+type TelegramConnector = {
+  id: "telegram"
+  name: string
+  connected: boolean
+  bot_username?: string | null
+  errors: string[]
+  chats_seen: { id: string; title?: string | null }[]
+  capabilities: { act: string; where: string[]; not_covered: string[] }
+}
+
+const TelegramCard = ({ c }: { c: TelegramConnector }) => (
+  <Card>
+    <CardHeader>
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <CardTitle className="text-xl">{c.name}</CardTitle>
+          <CardDescription>{c.bot_username ? `@${c.bot_username}` : "Bot not running here"}</CardDescription>
+        </div>
+        {c.connected ? (
+          <Badge variant="outline" className="border-emerald-300 bg-emerald-50 text-emerald-800">Connected</Badge>
+        ) : (
+          <Badge variant="outline" className="border-border text-muted-foreground">Not connected</Badge>
+        )}
+      </div>
+    </CardHeader>
+    <CardContent>
+      {c.errors.length ? <p className="mb-3 text-sm text-muted-foreground">{c.errors.join("; ")}</p> : null}
+      <Row label="Action on a match">Delete the message and post a masked notice in the same chat or topic</Row>
+      <Row label="Listens via">Long polling (no public URL)</Row>
+      <Row label="Restore">Not available yet (unlock works)</Row>
+      <Row label="Covers">
+        <ul className="list-disc space-y-0.5 pl-4">{c.capabilities.where.map((w) => <li key={w}>{w}</li>)}</ul>
+      </Row>
+      <Row label="Limits">
+        <ul className="list-disc space-y-0.5 pl-4 text-muted-foreground">{c.capabilities.not_covered.map((w) => <li key={w}>{w}</li>)}</ul>
+      </Row>
+      <Row label="Chats seen">
+        {c.chats_seen.length ? (
+          <div className="flex flex-wrap gap-1.5">
+            {c.chats_seen.map((ch) => (
+              <Badge key={ch.id} variant="secondary" className="font-normal" title={ch.id}>{ch.title ?? ch.id}</Badge>
+            ))}
+          </div>
+        ) : (
+          <span className="text-muted-foreground">None yet</span>
+        )}
+      </Row>
+    </CardContent>
+  </Card>
+)
+
 export const ConnectorList = () => {
-  const { data, isPending, error } = useGetList<Connector>("connectors")
+  const { data, isPending, error } = useGetList<Connector | TelegramConnector>("connectors")
   return (
     <div className="w-full max-w-4xl">
       <PageHeader
@@ -117,7 +168,15 @@ export const ConnectorList = () => {
       />
       {isPending ? <p className="text-sm text-muted-foreground">Loading...</p> : null}
       {error ? <p className="text-sm text-red-700">Could not load connectors.</p> : null}
-      <div className="grid gap-4">{data?.map((c) => <ConnectorCard key={c.id} c={c} />)}</div>
+      <div className="grid gap-4">
+        {data?.map((c) =>
+          c.id === "telegram" ? (
+            <TelegramCard key={c.id} c={c as TelegramConnector} />
+          ) : (
+            <ConnectorCard key={c.id} c={c as Connector} />
+          ),
+        )}
+      </div>
       <p className="mt-6 text-sm text-muted-foreground">More connectors (Zendesk, Jira, a browser extension) are planned.</p>
     </div>
   )

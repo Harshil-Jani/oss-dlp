@@ -123,3 +123,6 @@ export const Who = ({ r }: { r: NamedRow | Record<string, unknown> }) => (
 export const Where = ({ r }: { r: NamedRow | Record<string, unknown> }) => (
   <Named id={str(r.channel)} name={str(r.channel_name)} />
 )
+
+export const ToolBadge = ({ tool }: { tool?: string | null }) =>
+  tool ? <span className="text-xs text-muted-foreground">{tool === "telegram" ? "Telegram" : tool === "slack" ? "Slack" : tool}</span> : null

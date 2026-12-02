@@ -2,7 +2,7 @@ import { useEffect, useState } from "react"
 import { useListContext } from "ra-core"
 import { DataTable, DateInput, FilterButton, List, SearchInput, SelectInput, TextInput } from "@/components/admin"
 import { Button } from "@/components/ui/button"
-import { ActionBadge, ChainStatus, EntityBadge, Mono, PageHeader, ResultBadge, Where, Who } from "@/components/common"
+import { ActionBadge, ChainStatus, EntityBadge, Mono, PageHeader, ResultBadge, ToolBadge, Where, Who } from "@/components/common"
 import { ENTITY_LABELS, apiGet, formatTs } from "@/lib/api"
 
 const entityChoices = Object.entries(ENTITY_LABELS).map(([id, name]) => ({ id, name }))
@@ -10,6 +10,15 @@ const entityChoices = Object.entries(ENTITY_LABELS).map(([id, name]) => ({ id, n
 const commonFilters = [
   <SearchInput key="q" source="q" alwaysOn placeholder="Search, names too" />,
   <SelectInput key="entity_type" source="entity_type" label="Type" choices={entityChoices} />,
+  <SelectInput
+    key="tool"
+    source="tool"
+    label="Tool"
+    choices={[
+      { id: "slack", name: "Slack" },
+      { id: "telegram", name: "Telegram" },
+    ]}
+  />,
   <TextInput key="channel" source="channel" label="Channel ID" />,
   <TextInput key="user" source="user" label="User ID" />,
   <DateInput key="date_gte" source="date_gte" label="From" />,
@@ -74,7 +83,7 @@ export const FindingList = () => (
   <div className="mx-auto w-full max-w-7xl">
     <PageHeader
       title="Findings"
-      description="Every secret or ID number found in Slack: removed (high confidence in an auto channel or the admin's own DM) or sent to the admin as an alert. Values are masked; raw values are never stored."
+      description="Every secret or ID number found in Slack or Telegram: removed (high confidence in an auto channel or the admin's own DM) or sent to the admin as an alert. Values are masked; raw values are never stored."
     />
     <List
       resource="findings"
@@ -91,6 +100,7 @@ export const FindingList = () => (
         <DataTable.Col source="masked_snippet" label="Value" disableSort render={(r) => <Mono>{r.masked_snippet}</Mono>} />
         <DataTable.Col source="action" label="Action" render={(r) => <ActionBadge action={r.action} />} />
         <DataTable.Col source="result" label="Result" render={(r) => <ResultBadge result={r.result} />} />
+        <DataTable.Col source="tool" label="Tool" render={(r) => <ToolBadge tool={r.tool} />} />
         <DataTable.Col source="channel" label="Where" render={(r) => <Where r={r} />} />
         <DataTable.Col source="user" label="Who" render={(r) => <Who r={r} />} />
       </DataTable>
@@ -129,6 +139,7 @@ export const AuditList = () => (
         <DataTable.Col source="result" label="Result" render={(r) => <ResultBadge result={r.result} />} />
         <DataTable.Col source="entity_type" label="Type" render={(r) => <EntityBadge type={r.entity_type} />} />
         <DataTable.Col source="masked_snippet" label="Value" disableSort render={(r) => (r.masked_snippet ? <Mono>{r.masked_snippet}</Mono> : null)} />
+        <DataTable.Col source="tool" label="Tool" render={(r) => <ToolBadge tool={r.tool} />} />
         <DataTable.Col source="channel" label="Where" render={(r) => <Where r={r} />} />
         <DataTable.Col source="user" label="Who" render={(r) => <Who r={r} />} />
         <DataTable.Col source="detail" label="Detail" disableSort render={(r) => <span className="block max-w-[180px] truncate text-xs text-muted-foreground" title={r.detail ?? ""}>{r.detail}</span>} />

@@ -315,8 +315,10 @@ def test_verify_and_export(client):
 def test_connectors(client):
     login(client)
     r = client.get("/api/connectors")
-    assert r.headers["Content-Range"] == "connectors 0-0/1"
-    [slack] = r.json()
+    assert r.headers["Content-Range"] == "connectors 0-1/2"
+    slack, telegram = r.json()
+    assert telegram["id"] == "telegram" and telegram["connected"] is False  # no token in tests
+    assert "TELEGRAM_BOT_TOKEN" in telegram["errors"][0]
     assert slack["connected"] is True
     assert (slack["bot_user_id"], slack["admin_user_id"]) == ("UBOT", "UADMIN")
     assert "im:history" in slack["manifest_scopes"]["user"]
@@ -546,3 +548,42 @@ def test_failed_lookup_retried_after_five_minutes_and_not_stored(populated, monk
     assert names.conversations(["DSELF"]) == {}  # still inside the 5 minute back-off
     clock[0] += 2
     assert names.conversations(["DSELF"]) == {"DSELF": "Your DM (notes to self)"}
+
+
+# Telegram in the dashboard ---------------------------------------------------
+
+
+def test_telegram_rows_named_filterable_and_card(store, monkeypatch):
+    from ossdlp.connectors.telegram import TelegramConfig, TelegramGuard
+    from tests.test_telegram import CHAT, FakeBotApi, upd
+
+    monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
+    g = TelegramGuard(TelegramConfig.from_dict({}), store, FakeBotApi())
+    r = g.handle_update(upd(fx.AWS_KEY, first="Asha", title="Eng team"))
+    app = create_app(
+        ApiDeps(
+            store=store,
+            auth=AdminAuth(PASSWORD),
+            dist_dir=None,
+            slack_status=lambda: {"connected": False, "bot": {}, "admin": {}},
+            telegram_status=lambda: {"connected": True, "username": "ossdlp_test_bot"},
+            allowed_hosts=["testserver"],
+        )
+    )
+    c = TestClient(app)
+    csrf = login(c)
+    rows = c.get("/api/findings", params={"filter": '{"tool":"telegram"}'}).json()
+    assert len(rows) == 1
+    assert (rows[0]["channel_name"], rows[0]["user_name"]) == ("Eng team", "Asha")
+    assert c.get("/api/findings", params={"filter": '{"tool":"slack"}'}).json() == []
+    tg = c.get("/api/connectors/telegram").json()
+    assert tg["connected"] and tg["bot_username"] == "ossdlp_test_bot"
+    assert tg["chats_seen"] == [{"id": CHAT, "title": "Eng team"}]
+    assert tg["capabilities"]["act"] == "delete_notice"
+    h = {"X-CSRF-Token": csrf}
+    resp = c.post(f"/api/vault/{r.vault_id}/restore", json={"reason": "test it"}, headers=h)
+    assert resp.status_code == 409 and "telegram" in resp.json()["detail"]
+    assert (
+        c.post(f"/api/vault/{r.vault_id}/unlock", json={"reason": "check"}, headers=h).status_code
+        == 200
+    )

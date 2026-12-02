@@ -8,6 +8,7 @@ every unlock writes an audit row.
 
 from __future__ import annotations
 
+import contextlib
 import csv
 import io
 import os
@@ -89,6 +90,24 @@ SLACK_CAPABILITIES = {
 }
 
 
+TELEGRAM_CAPABILITIES = {
+    "detect": "long_polling",
+    "act": "delete_notice",
+    "restore": "none",
+    "where": [
+        "Groups and supergroups where the bot is an admin",
+        "New messages, edits, captions on media, forum topics",
+    ],
+    "not_covered": [
+        "Needs the admin right Delete messages",
+        "Messages older than 48 hours cannot be deleted by bots",
+        "Other people's private chats (bots only see their own)",
+        "Rotate steps by DM only if the author has started the bot",
+        "Restore from the vault (unlock works)",
+    ],
+}
+
+
 class ReasonBody(BaseModel):
     reason: str = Field(min_length=3, max_length=500)
 
@@ -110,6 +129,8 @@ class ApiDeps:
     allowed_hosts: list[str] = field(default_factory=lambda: ["127.0.0.1", "localhost"])
     # Id -> display name lookups (SlackNames). None: built from env tokens.
     names: Any = None
+    # Telegram bot facts (getMe). Injected in tests; real one reads TELEGRAM_BOT_TOKEN.
+    telegram_status: Callable[[], dict[str, Any]] | None = None
 
 
 def _real_slack_status() -> Callable[[], dict[str, Any]]:
@@ -166,6 +187,29 @@ def _real_restore(config_path: str | None, store: Store) -> Callable[[str, str, 
     return restore
 
 
+def _real_telegram_status() -> Callable[[], dict[str, Any]]:
+    cache: dict[str, Any] = {}
+
+    def status() -> dict[str, Any]:
+        if cache and time.monotonic() - cache["at"] < 60:
+            return cache["value"]
+        from ossdlp.connectors.telegram.client import HttpBotApi, TelegramError
+
+        token = os.environ.get("TELEGRAM_BOT_TOKEN")
+        if not token:
+            out: dict[str, Any] = {"connected": False, "error": "TELEGRAM_BOT_TOKEN not set"}
+        else:
+            try:
+                me = HttpBotApi(token, timeout=5).get_me()
+                out = {"connected": True, "username": me.get("username"), "id": me.get("id")}
+            except TelegramError as e:
+                out = {"connected": False, "error": e.short}
+        cache.update(at=time.monotonic(), value=out)
+        return out
+
+    return status
+
+
 def _real_names(store: Store) -> Any:
     from slack_sdk import WebClient
 
@@ -195,18 +239,30 @@ def create_app(deps: ApiDeps) -> FastAPI:
     slack_status = deps.slack_status or _real_slack_status()
     restore_fn = deps.restore or _real_restore(deps.config_path, store)
     names = deps.names if deps.names is not None else _real_names(store)
+    telegram_status = deps.telegram_status or _real_telegram_status()
+    from ossdlp.store.names import NameCache
+
+    name_cache = NameCache(store.audit.db_path)
 
     def annotate(rows: list[dict]) -> list[dict]:
-        try:
-            return names.annotate(rows)
-        except Exception:  # names are display only; never break a page over them
-            return rows
+        with contextlib.suppress(Exception):  # names are display only; never break a page
+            names.annotate(rows)
+        # Other connectors (Telegram) write their names straight into the cache.
+        with contextlib.suppress(Exception):
+            keys = ("user", "channel", "workspace")
+            missing = {str(r[k]) for r in rows for k in keys if r.get(k) and not r.get(f"{k}_name")}
+            found = name_cache.get(sorted(missing))
+            for r in rows:
+                for k in keys:
+                    if not r.get(f"{k}_name") and str(r.get(k)) in found:
+                        r[f"{k}_name"] = found[str(r.get(k))]
+        return rows
 
     def name_ids(filters: dict) -> dict[str, list[str]]:
         q = filters.get("q")
         if not isinstance(q, str) or not q.strip():
             return {}
-        ids = names.cache.ids_matching(q.strip()) if hasattr(names, "cache") else []
+        ids = name_cache.ids_matching(q.strip())
         return {"user": ids, "channel": ids, "workspace": ids}
 
     @app.middleware("http")
@@ -490,6 +546,10 @@ def create_app(deps: ApiDeps) -> FastAPI:
 
     @app.post("/api/vault/{entry_id}/restore", dependencies=authed)
     def vault_restore(entry_id: str, body: ReasonBody) -> dict[str, str]:
+        with connect(store.vault.db_path) as conn:
+            row = conn.execute("SELECT tool FROM vault WHERE id = ?", (entry_id,)).fetchone()
+        if row is not None and row["tool"] != "slack":
+            raise HTTPException(409, f"restore is not available for {row['tool']} yet; use unlock")
         try:
             action, reason = restore_fn(entry_id, ACTOR, body.reason)
         except VaultError as e:
@@ -547,18 +607,44 @@ def create_app(deps: ApiDeps) -> FastAPI:
             "capabilities": SLACK_CAPABILITIES,
         }
 
+    def _telegram_connector() -> dict[str, Any]:
+        st = telegram_status()
+        with connect(store.audit.db_path) as conn:
+            chat_ids = [
+                r[0]
+                for r in conn.execute(
+                    "SELECT DISTINCT workspace FROM audit "
+                    "WHERE tool = 'telegram' AND workspace IS NOT NULL"
+                )
+            ]
+        titles = name_cache.get(chat_ids)
+        return {
+            "id": "telegram",
+            "name": "Telegram",
+            "connected": bool(st.get("connected")),
+            "bot_username": st.get("username"),
+            "errors": [st["error"]] if st.get("error") else [],
+            "chats_seen": [{"id": c, "title": titles.get(c)} for c in chat_ids],
+            "capabilities": TELEGRAM_CAPABILITIES,
+        }
+
+    def _connectors() -> list[dict[str, Any]]:
+        return [_slack_connector(), _telegram_connector()]
+
     @app.get("/api/connectors", dependencies=authed)
     def connectors_list() -> JSONResponse:
-        data = [_slack_connector()]
+        data = _connectors()
+        n = len(data)
         return JSONResponse(
-            data, headers={"Content-Range": "connectors 0-0/1", "X-Total-Count": "1"}
+            data, headers={"Content-Range": f"connectors 0-{n - 1}/{n}", "X-Total-Count": str(n)}
         )
 
     @app.get("/api/connectors/{cid}", dependencies=authed)
     def connector_one(cid: str) -> dict[str, Any]:
-        if cid != "slack":
-            raise HTTPException(404, "not found")
-        return _slack_connector()
+        for c in _connectors():
+            if c["id"] == cid:
+                return c
+        raise HTTPException(404, "not found")
 
     @app.get("/api/config", dependencies=authed)
     def config_view() -> dict[str, Any]:
