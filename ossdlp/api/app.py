@@ -25,6 +25,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from ossdlp import __version__
 from ossdlp.connectors.slack.config import SlackConfig
 from ossdlp.store import Store, VaultError
 from ossdlp.store.access import EXPORT_COLUMNS as ACCESS_EXPORT_COLUMNS
@@ -35,7 +36,9 @@ from . import listing
 from .auth import CSRF_COOKIE, CSRF_HEADER, SESSION_COOKIE, AdminAuth
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_DIST = REPO_ROOT / "admin" / "dist"
+# OSSDLP_ADMIN_DIST points at the built UI when the package is not run from the repo
+# (the Docker image installs it into site-packages and sets this to /app/admin/dist).
+DEFAULT_DIST = Path(os.environ.get("OSSDLP_ADMIN_DIST") or REPO_ROOT / "admin" / "dist")
 MANIFEST_PATH = Path(__file__).resolve().parents[1] / "connectors" / "slack" / "manifest.yaml"
 ACTOR = "dashboard-admin"
 FINDING_ACTIONS = ("remove", "alert")
@@ -131,6 +134,8 @@ class ApiDeps:
     names: Any = None
     # Telegram bot facts (getMe). Injected in tests; real one reads TELEGRAM_BOT_TOKEN.
     telegram_status: Callable[[], dict[str, Any]] | None = None
+    # `ossdlp demo`: fake data, no password (the CLI only allows localhost).
+    demo: bool = False
 
 
 def _real_slack_status() -> Callable[[], dict[str, Any]]:
@@ -281,6 +286,8 @@ def create_app(deps: ApiDeps) -> FastAPI:
         return resp
 
     def require_session(request: Request) -> None:
+        if deps.demo:
+            return
         session = auth.get(request.cookies.get(SESSION_COOKIE))
         if session is None:
             raise HTTPException(401, "not logged in")
@@ -584,6 +591,7 @@ def create_app(deps: ApiDeps) -> FastAPI:
             "id": "slack",
             "name": "Slack",
             "connected": bool(st.get("connected")),
+            "demo": bool(st.get("demo")),
             "bot_user_id": (st.get("bot") or {}).get("user_id"),
             "admin_user_id": (st.get("admin") or {}).get("user_id"),
             **_user_names(st),
@@ -622,6 +630,7 @@ def create_app(deps: ApiDeps) -> FastAPI:
             "id": "telegram",
             "name": "Telegram",
             "connected": bool(st.get("connected")),
+            "demo": bool(st.get("demo")),
             "bot_username": st.get("username"),
             "errors": [st["error"]] if st.get("error") else [],
             "chats_seen": [{"id": c, "title": titles.get(c)} for c in chat_ids],
@@ -714,6 +723,12 @@ def create_app(deps: ApiDeps) -> FastAPI:
             "latest": annotate([dict(r) for r in latest]),
             "chain": {"ok": chain.ok, "rows": chain.rows, "first_bad_id": chain.first_bad_id},
         }
+
+    @app.get("/api/health")
+    def health() -> dict[str, object]:
+        """No login needed: container health checks and uptime monitors. ``demo`` tells the
+        UI to show the "Demo data" banner."""
+        return {"ok": True, "version": __version__, "demo": deps.demo}
 
     @app.get("/healthz")
     def healthz() -> dict[str, bool]:

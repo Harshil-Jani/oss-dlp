@@ -12,6 +12,8 @@ ossdlp keygen                   print fresh OSSDLP_VAULT_KEY, OSSDLP_HMAC_KEY an
 ossdlp serve [--host H] [--port P]   admin dashboard + API (default 127.0.0.1:8787)
 ossdlp slack [--config F]       run the Slack connector (Socket Mode)
 ossdlp telegram [--config F]    run the Telegram connector (long polling)
+ossdlp healthcheck [--heartbeat] container health check (admin HTTP, or connector heartbeat)
+ossdlp demo [--simulate]        dashboard with fake data on 127.0.0.1:8788, no tokens needed
 """
 
 from __future__ import annotations
@@ -21,6 +23,7 @@ import json
 import sys
 from collections.abc import Sequence
 
+from ossdlp.connectors.slack.config import ConfigError
 from ossdlp.scanner import scan
 from ossdlp.store import AuditLog, Store, VaultError
 from ossdlp.store.db import default_db_path
@@ -197,6 +200,35 @@ def _cmd_telegram(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_demo(args: argparse.Namespace) -> int:
+    from ossdlp.demo import run
+
+    return run(
+        host=args.host,
+        port=args.port,
+        data=args.data,
+        open_browser=not args.no_open,
+        simulate=args.simulate,
+    )
+
+
+def _cmd_healthcheck(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from ossdlp.health import check_heartbeat, check_http, heartbeat_path
+
+    if args.heartbeat:
+        path = Path(args.file) if args.file else heartbeat_path()
+        if path is None:
+            print("unhealthy: OSSDLP_HEARTBEAT_FILE is not set", file=sys.stderr)
+            return 1
+        ok, msg = check_heartbeat(path, args.max_age)
+    else:
+        ok, msg = check_http(f"http://127.0.0.1:{args.port}/api/health")
+    print(("healthy: " if ok else "unhealthy: ") + msg, file=sys.stdout if ok else sys.stderr)
+    return 0 if ok else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="ossdlp", description="OSS-DLP data-leak guard")
     p.add_argument("--db", help="SQLite path (default: $OSSDLP_DB_PATH or data/ossdlp.db)")
@@ -237,9 +269,24 @@ def build_parser() -> argparse.ArgumentParser:
     sv.add_argument("--config", help="path to ossdlp.yaml (default: $OSSDLP_CONFIG)")
     sv.set_defaults(func=_cmd_serve)
 
+    dm = sub.add_parser("demo", help="dashboard with fake data, no tokens needed")
+    dm.add_argument("--host", default="127.0.0.1", help="localhost only (no password)")
+    dm.add_argument("--port", type=int, default=8788)
+    dm.add_argument("--data", help="keep the demo store in this folder (default: temp, removed)")
+    dm.add_argument("--no-open", action="store_true", help="do not open the browser")
+    dm.add_argument("--simulate", action="store_true", help="add a new fake finding every ~10 s")
+    dm.set_defaults(func=_cmd_demo)
+
     tg = sub.add_parser("telegram", help="run the Telegram connector")
     tg.add_argument("--config", help="path to ossdlp.yaml (default: $OSSDLP_CONFIG)")
     tg.set_defaults(func=_cmd_telegram)
+
+    hc = sub.add_parser("healthcheck", help="container health check")
+    hc.add_argument("--heartbeat", action="store_true", help="check a connector heartbeat file")
+    hc.add_argument("--file", help="heartbeat file (default: $OSSDLP_HEARTBEAT_FILE)")
+    hc.add_argument("--max-age", type=float, default=120, help="seconds (default 120)")
+    hc.add_argument("--port", type=int, default=8787, help="admin port to probe (default 8787)")
+    hc.set_defaults(func=_cmd_healthcheck)
 
     sl = sub.add_parser("slack", help="run the Slack connector")
     sl.add_argument("--config", help="path to ossdlp.yaml (default: $OSSDLP_CONFIG)")
@@ -258,7 +305,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         return int(args.func(args))
-    except KeyConfigError as e:
+    except (KeyConfigError, ConfigError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    except ValueError as e:  # e.g. OSSDLP_ADMIN_PASSWORD shorter than 12 characters
+        if "OSSDLP_" not in str(e):
+            raise
         print(f"error: {e}", file=sys.stderr)
         return 2
 
