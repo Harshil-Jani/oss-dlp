@@ -7,7 +7,8 @@
 - CSRF: every state-changing request must send the session's CSRF token in the
   ``X-CSRF-Token`` header (double submit: the token is also in a readable cookie).
   SameSite=Strict blocks cross-site cookies on top of that.
-- Repeated wrong passwords from one address are throttled.
+- Repeated wrong passwords from one address are throttled. Failed logins and lockouts go
+  to the access log; successful logins are not recorded.
 """
 
 from __future__ import annotations
@@ -52,6 +53,13 @@ class AdminAuth:
             recent = [t for t in self._failures.get(client, []) if now - t < FAILURE_WINDOW_SECONDS]
             self._failures[client] = recent
             return len(recent) >= MAX_FAILURES
+
+    def failures(self, client: str) -> int:
+        now = time.monotonic()
+        with self._lock:
+            return len(
+                [t for t in self._failures.get(client, []) if now - t < FAILURE_WINDOW_SECONDS]
+            )
 
     def check_password(self, client: str, password: str) -> bool:
         ok = hmac.compare_digest(password.encode(), self._password)

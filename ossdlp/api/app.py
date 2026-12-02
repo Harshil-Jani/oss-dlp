@@ -26,6 +26,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from ossdlp.connectors.slack.config import SlackConfig
 from ossdlp.store import Store, VaultError
+from ossdlp.store.access import EXPORT_COLUMNS as ACCESS_EXPORT_COLUMNS
 from ossdlp.store.audit import EXPORT_COLUMNS
 from ossdlp.store.db import connect
 
@@ -37,6 +38,10 @@ DEFAULT_DIST = REPO_ROOT / "admin" / "dist"
 MANIFEST_PATH = Path(__file__).resolve().parents[1] / "connectors" / "slack" / "manifest.yaml"
 ACTOR = "dashboard-admin"
 FINDING_ACTIONS = ("remove", "alert")
+# The detection audit log shows only these. Older databases may also hold admin_login,
+# vault_unlock, restore and vault_purge rows from before the access log existed: they
+# stay in the hash chain and are filtered out of every view and export here.
+DETECTION_ACTIONS = FINDING_ACTIONS
 
 AUDIT_COLUMNS = (
     "id", "ts", "tool", "workspace", "channel", "user", "entity_type", "action", "result",
@@ -53,6 +58,13 @@ AUDIT_FILTERS = {
     "workspace": "workspace",
 }
 AUDIT_SORTABLE = {"id", "ts", "entity_type", "channel", "action", "result", "user"}
+ACCESS_COLUMNS = (
+    "id", "ts", "tool", "actor", "action", "result", "target", "reason", "detail",
+    "schema_version",
+)  # fmt: skip
+ACCESS_FILTERS = {"id": "id", "action": "action", "result": "result", "actor": "actor",
+                  "tool": "tool", "target": "target"}  # fmt: skip
+ACCESS_SORTABLE = {"id", "ts", "action", "result", "actor"}
 VAULT_COLUMNS = (
     "id", "created_at", "expires_at", "tool", "workspace", "channel", "message_ts", "user",
 )  # fmt: skip
@@ -96,6 +108,8 @@ class ApiDeps:
     # (vault_id, actor, reason) -> (action, reason). Real one DMs the author via the bot.
     restore: Callable[[str, str, str], tuple[str, str]] | None = None
     allowed_hosts: list[str] = field(default_factory=lambda: ["127.0.0.1", "localhost"])
+    # Id -> display name lookups (SlackNames). None: built from env tokens.
+    names: Any = None
 
 
 def _real_slack_status() -> Callable[[], dict[str, Any]]:
@@ -152,6 +166,21 @@ def _real_restore(config_path: str | None, store: Store) -> Callable[[str, str, 
     return restore
 
 
+def _real_names(store: Store) -> Any:
+    from slack_sdk import WebClient
+
+    from ossdlp.connectors.slack.names import SlackNames
+    from ossdlp.store.names import NameCache
+
+    bot = os.environ.get("SLACK_BOT_TOKEN")
+    admin = os.environ.get("SLACK_ADMIN_USER_TOKEN")
+    return SlackNames(
+        NameCache(store.audit.db_path),
+        WebClient(token=bot, timeout=5) if bot else None,
+        WebClient(token=admin, timeout=5) if admin else None,
+    )
+
+
 def _manifest() -> dict[str, Any]:
     try:
         return yaml.safe_load(MANIFEST_PATH.read_text()) or {}
@@ -165,6 +194,20 @@ def create_app(deps: ApiDeps) -> FastAPI:
     store, auth = deps.store, deps.auth
     slack_status = deps.slack_status or _real_slack_status()
     restore_fn = deps.restore or _real_restore(deps.config_path, store)
+    names = deps.names if deps.names is not None else _real_names(store)
+
+    def annotate(rows: list[dict]) -> list[dict]:
+        try:
+            return names.annotate(rows)
+        except Exception:  # names are display only; never break a page over them
+            return rows
+
+    def name_ids(filters: dict) -> dict[str, list[str]]:
+        q = filters.get("q")
+        if not isinstance(q, str) or not q.strip():
+            return {}
+        ids = names.cache.ids_matching(q.strip()) if hasattr(names, "cache") else []
+        return {"user": ids, "channel": ids, "workspace": ids}
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next):  # noqa: ANN001
@@ -200,7 +243,14 @@ def create_app(deps: ApiDeps) -> FastAPI:
         if auth.throttled(client):
             raise HTTPException(429, "too many failed logins, try again in 15 minutes")
         if not auth.check_password(client, body.password):
-            store.audit.record(tool="admin", action="admin_login", result="failed", user=client)
+            store.access.record(action="admin_login", result="failed", actor=client)
+            if auth.throttled(client):
+                store.access.record(
+                    action="admin_lockout",
+                    result="locked",
+                    actor=client,
+                    detail=f"{auth.failures(client)} failed logins in 15 minutes",
+                )
             raise HTTPException(401, "wrong password")
         sid, csrf = auth.create_session()
         secure = request.url.scheme == "https"
@@ -210,7 +260,6 @@ def create_app(deps: ApiDeps) -> FastAPI:
         response.set_cookie(
             CSRF_COOKIE, csrf, httponly=False, samesite="strict", secure=secure, path="/"
         )
-        store.audit.record(tool="admin", action="admin_login", result="ok", user=ACTOR)
         return {"id": "admin", "fullName": "Admin", "csrf": csrf}
 
     @app.post("/api/auth/logout", dependencies=authed)
@@ -226,17 +275,22 @@ def create_app(deps: ApiDeps) -> FastAPI:
 
     # Audit and findings --------------------------------------------------
 
-    def _audit_list(resource: str, q: listing.ListQuery, findings_only: bool) -> JSONResponse:
+    def _detections_where(filters: dict, search: tuple[str, ...]) -> tuple[str, list]:
         clause, params = listing.where(
-            q.filters,
+            filters,
             exact=AUDIT_FILTERS,
-            search=("masked_snippet", "detail", "channel", "user", "entity_type"),
+            search=search,
             date_column="ts",
+            q_ids=name_ids(filters),
         )
-        if findings_only:
-            marks = ", ".join("?" * len(FINDING_ACTIONS))
-            clause = (clause + " AND " if clause else " WHERE ") + f"action IN ({marks})"
-            params = [*params, *FINDING_ACTIONS]
+        marks = ", ".join("?" * len(DETECTION_ACTIONS))
+        clause = (clause + " AND " if clause else " WHERE ") + f"action IN ({marks})"
+        return clause, [*params, *DETECTION_ACTIONS]
+
+    def _audit_list(resource: str, q: listing.ListQuery) -> JSONResponse:
+        clause, params = _detections_where(
+            q.filters, ("masked_snippet", "detail", "channel", "user", "entity_type")
+        )
         cols = ", ".join(AUDIT_COLUMNS)
         with connect(store.audit.db_path) as conn:
             total = conn.execute(f"SELECT COUNT(*) FROM audit{clause}", params).fetchone()[0]  # noqa: S608
@@ -245,7 +299,7 @@ def create_app(deps: ApiDeps) -> FastAPI:
                 f"{q.sort_order} LIMIT ? OFFSET ?",
                 [*params, q.limit, q.start],
             ).fetchall()
-        data = [dict(r) for r in rows]
+        data = annotate([dict(r) for r in rows])
         return JSONResponse(data, headers=listing.content_range(resource, q, len(data), total))
 
     def _list_params(request: Request) -> tuple[str | None, str | None, str | None]:
@@ -257,14 +311,14 @@ def create_app(deps: ApiDeps) -> FastAPI:
         q = listing.parse(
             *_list_params(request), sortable=AUDIT_SORTABLE, default_sort=("id", "DESC")
         )
-        return _audit_list("audit", q, findings_only=False)
+        return _audit_list("audit", q)
 
     @app.get("/api/findings", dependencies=authed)
     def findings_list(request: Request) -> JSONResponse:
         q = listing.parse(
             *_list_params(request), sortable=AUDIT_SORTABLE, default_sort=("id", "DESC")
         )
-        return _audit_list("findings", q, findings_only=True)
+        return _audit_list("findings", q)
 
     @app.get("/api/audit/verify", dependencies=authed)
     def audit_verify() -> dict[str, Any]:
@@ -276,9 +330,7 @@ def create_app(deps: ApiDeps) -> FastAPI:
         f = listing._json(request.query_params.get("filter"), {}, "filter")
         if not isinstance(f, dict):
             raise HTTPException(400, "filter must be an object")
-        clause, params = listing.where(
-            f, exact=AUDIT_FILTERS, search=("masked_snippet", "detail"), date_column="ts"
-        )
+        clause, params = _detections_where(dict(f), ("masked_snippet", "detail"))
         cols = ", ".join(EXPORT_COLUMNS)
 
         def rows() -> Iterator[str]:
@@ -300,21 +352,85 @@ def create_app(deps: ApiDeps) -> FastAPI:
             headers={"Content-Disposition": 'attachment; filename="ossdlp-audit.csv"'},
         )
 
-    def _audit_one(resource_findings: bool, row_id: int) -> dict[str, Any]:
+    def _audit_one(row_id: int) -> dict[str, Any]:
         cols = ", ".join(AUDIT_COLUMNS)
         with connect(store.audit.db_path) as conn:
             r = conn.execute(f"SELECT {cols} FROM audit WHERE id = ?", (row_id,)).fetchone()  # noqa: S608
-        if r is None or (resource_findings and r["action"] not in FINDING_ACTIONS):
+        if r is None or r["action"] not in DETECTION_ACTIONS:
             raise HTTPException(404, "not found")
-        return dict(r)
+        return annotate([dict(r)])[0]
 
     @app.get("/api/audit/{row_id}", dependencies=authed)
     def audit_one(row_id: int) -> dict[str, Any]:
-        return _audit_one(False, row_id)
+        return _audit_one(row_id)
 
     @app.get("/api/findings/{row_id}", dependencies=authed)
     def finding_one(row_id: int) -> dict[str, Any]:
-        return _audit_one(True, row_id)
+        return _audit_one(row_id)
+
+    # Access log ----------------------------------------------------------
+
+    def _access_where(filters: dict) -> tuple[str, list]:
+        return listing.where(
+            filters,
+            exact=ACCESS_FILTERS,
+            search=("actor", "target", "reason", "detail"),
+            date_column="ts",
+        )
+
+    @app.get("/api/access", dependencies=authed)
+    def access_list(request: Request) -> JSONResponse:
+        q = listing.parse(
+            *_list_params(request), sortable=ACCESS_SORTABLE, default_sort=("id", "DESC")
+        )
+        clause, params = _access_where(q.filters)
+        cols = ", ".join(ACCESS_COLUMNS)
+        with connect(store.access.db_path) as conn:
+            total = conn.execute(f"SELECT COUNT(*) FROM access_log{clause}", params).fetchone()[0]  # noqa: S608
+            rows = conn.execute(
+                f"SELECT {cols} FROM access_log{clause} ORDER BY {q.sort_field} {q.sort_order}, "  # noqa: S608
+                f"id {q.sort_order} LIMIT ? OFFSET ?",
+                [*params, q.limit, q.start],
+            ).fetchall()
+        data = [dict(r) for r in rows]
+        return JSONResponse(data, headers=listing.content_range("access", q, len(data), total))
+
+    @app.get("/api/access/verify", dependencies=authed)
+    def access_verify() -> dict[str, Any]:
+        st = store.access.verify_chain()
+        return {"ok": st.ok, "rows": st.rows, "first_bad_id": st.first_bad_id}
+
+    @app.get("/api/access/export.csv", dependencies=authed)
+    def access_export(request: Request) -> StreamingResponse:
+        f = listing._json(request.query_params.get("filter"), {}, "filter")
+        if not isinstance(f, dict):
+            raise HTTPException(400, "filter must be an object")
+        clause, params = _access_where(f)
+        cols = ", ".join(ACCESS_EXPORT_COLUMNS)
+
+        def rows() -> Iterator[str]:
+            buf = io.StringIO()
+            w = csv.writer(buf)
+            w.writerow(ACCESS_EXPORT_COLUMNS)
+            with connect(store.access.db_path) as conn:
+                for r in conn.execute(f"SELECT {cols} FROM access_log{clause} ORDER BY id", params):  # noqa: S608
+                    w.writerow(list(r))
+            yield buf.getvalue()
+
+        return StreamingResponse(
+            rows(),
+            media_type="text/csv",
+            headers={"Content-Disposition": 'attachment; filename="ossdlp-access-log.csv"'},
+        )
+
+    @app.get("/api/access/{row_id}", dependencies=authed)
+    def access_one(row_id: int) -> dict[str, Any]:
+        cols = ", ".join(ACCESS_COLUMNS)
+        with connect(store.access.db_path) as conn:
+            r = conn.execute(f"SELECT {cols} FROM access_log WHERE id = ?", (row_id,)).fetchone()  # noqa: S608
+        if r is None:
+            raise HTTPException(404, "not found")
+        return dict(r)
 
     # Vault ---------------------------------------------------------------
 
@@ -342,6 +458,7 @@ def create_app(deps: ApiDeps) -> FastAPI:
         )
         with connect(store.vault.db_path) as conn:
             total = conn.execute(f"SELECT COUNT(*) FROM vault{clause}", params).fetchone()[0]  # noqa: S608
+
             data = _vault_rows(
                 conn,
                 clause,
@@ -349,6 +466,7 @@ def create_app(deps: ApiDeps) -> FastAPI:
                 f" ORDER BY {q.sort_field} {q.sort_order} LIMIT ? OFFSET ?",
                 (q.limit, q.start),
             )
+        data = annotate(data)
         return JSONResponse(data, headers=listing.content_range("vault", q, len(data), total))
 
     @app.get("/api/vault/{entry_id}", dependencies=authed)
@@ -357,7 +475,7 @@ def create_app(deps: ApiDeps) -> FastAPI:
             rows = _vault_rows(conn, " WHERE id = ?", [entry_id])
         if not rows:
             raise HTTPException(404, "not found")
-        return rows[0]
+        return annotate(rows)[0]
 
     @app.post("/api/vault/{entry_id}/unlock", dependencies=authed)
     def vault_unlock(entry_id: str, body: ReasonBody) -> JSONResponse:
@@ -382,6 +500,21 @@ def create_app(deps: ApiDeps) -> FastAPI:
 
     # Connectors, config, stats ------------------------------------------
 
+    def _user_names(st: dict[str, Any]) -> dict[str, Any]:
+        ids = [
+            x
+            for x in ((st.get("bot") or {}).get("user_id"), (st.get("admin") or {}).get("user_id"))
+            if x
+        ]
+        try:
+            found = names.users(ids)
+        except Exception:
+            found = {}
+        return {
+            "bot_user_name": found.get((st.get("bot") or {}).get("user_id") or ""),
+            "admin_user_name": found.get((st.get("admin") or {}).get("user_id") or ""),
+        }
+
     def _slack_connector() -> dict[str, Any]:
         m = _manifest()
         scopes = (m.get("oauth_config") or {}).get("scopes") or {}
@@ -393,6 +526,7 @@ def create_app(deps: ApiDeps) -> FastAPI:
             "connected": bool(st.get("connected")),
             "bot_user_id": (st.get("bot") or {}).get("user_id"),
             "admin_user_id": (st.get("admin") or {}).get("user_id"),
+            **_user_names(st),
             "team": (st.get("bot") or {}).get("team"),
             "team_id": (st.get("bot") or {}).get("team_id"),
             "errors": [
@@ -491,7 +625,7 @@ def create_app(deps: ApiDeps) -> FastAPI:
                 {"entity_type": r[0] or "unknown", "count": r[1]} for r in by_entity
             ],
             "by_day": [{"day": d, **v} for d, v in series.items()],
-            "latest": [dict(r) for r in latest],
+            "latest": annotate([dict(r) for r in latest]),
             "chain": {"ok": chain.ok, "rows": chain.rows, "first_bad_id": chain.first_bad_id},
         }
 

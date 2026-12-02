@@ -124,8 +124,9 @@ def test_other_persons_dm_alerts_only(store, client):
     assert client.names() == ["post_message"]
     ch, text = client.calls[0][1], client.calls[0][2]
     assert ch == ADMIN_CHANNEL
-    assert "direct message from <@URAVI>" in text and "AKIA****WXYZ" in text
-    assert "DRAVI" not in text and fx.AWS_KEY not in text
+    assert text.startswith("<@URAVI> posted an AWS key `AKIA****WXYZ` in a direct message.")
+    assert "someone else's message in a DM, so nothing was deleted" in text
+    assert "DRAVI" not in text.split("<https")[0] and fx.AWS_KEY not in text
     assert store.vault.count() == 0
     [row] = store.audit.rows()
     assert (row["action"], row["result"]) == ("alert", "ok")
@@ -214,3 +215,37 @@ def test_dms_config_values():
     assert SlackConfig.from_dict({"dms": False}).dms is Mode.OFF  # bare off in YAML
     with pytest.raises(ConfigError):
         SlackConfig.from_dict({"dms": "delete"})
+
+
+class _Names:
+    def __init__(self, labels):
+        self.labels = labels
+
+    def conversations(self, ids):
+        return {i: self.labels[i] for i in ids if i in self.labels}
+
+
+def test_self_dm_alert_says_notes_to_self_and_uses_admin_permalink(store, client):
+    config = SlackConfig.from_dict({"admin_channel": ADMIN_CHANNEL, "dms": "alert"})
+    guard = SlackGuard(
+        config, store, client, bot_user_id=BOT_USER, bot_id=BOT_ID, workspace="T1",
+        admin_user_id=ADMIN_USER, names=_Names({SELF_DM: "Your DM (notes to self)"}),
+    )  # fmt: skip
+    guard.handle_event(dm(f"token {fx.GITHUB_PAT}", ts="1796245509.463929"))
+    text = client.calls[-1][2]
+    assert text.startswith(
+        "<@UADMIN> posted a GitHub token `ghp_****q7R8` in your DM (notes to self). "
+        "Alert mode: nothing was deleted."
+    )
+    assert "Open message" in text
+    assert client.permalink_calls[0] == (SELF_DM, "1796245509.463929", True)  # admin token first
+
+
+def test_dm_where_labels():
+    from ossdlp.connectors.slack.notices import dm_where
+
+    assert dm_where("Your DM (notes to self)", author_is_admin=True) == "in your DM (notes to self)"
+    assert dm_where("DM with Ravi K", author_is_admin=True) == "in your DM with Ravi K"
+    assert dm_where("DM with Ravi K", author_is_admin=False) == "in a DM to the admin"
+    assert dm_where("Group DM: Asha, Ravi", author_is_admin=True) == "in a group DM (Asha, Ravi)"
+    assert dm_where(None, author_is_admin=True) == "in a direct message"

@@ -40,5 +40,14 @@ class FakeSlackClient:
         self.calls.append(("post_ephemeral", channel, user, text, thread_ts))
         self._maybe_fail("post_ephemeral")
 
+    no_permalink: bool = False
+    permalink_calls: list = field(default_factory=list)
+
+    def permalink(self, channel, ts, *, as_admin=False):
+        self.permalink_calls.append((channel, ts, as_admin))
+        if self.no_permalink:
+            return None
+        return f"https://slack.example/archives/{channel}/p{ts.replace('.', '')}"
+
     def names(self):
         return [c[0] for c in self.calls]

@@ -117,6 +117,7 @@ class SlackGuard:
         bot_id: str | None = None,
         workspace: str | None = None,
         admin_user_id: str | None = None,
+        names: object | None = None,
     ):
         self.config = config
         self.store = store
@@ -125,6 +126,8 @@ class SlackGuard:
         self.bot_id = bot_id
         self.workspace = workspace
         self.admin_user_id = admin_user_id
+        # Optional SlackNames, used to say "in your DM (notes to self)" in alerts.
+        self.names = names
 
     # Event parsing -------------------------------------------------------
 
@@ -365,11 +368,31 @@ class SlackGuard:
         self._audit(m, findings, "remove", "ok", detail)
         return GuardResult("removed", " ".join(problems), findings, vault_id)
 
+    def _where(self, m: _Message) -> str:
+        if not m.is_dm:
+            return f"in <#{m.channel}>"
+        label = None
+        if self.names is not None:
+            try:
+                label = self.names.conversations([m.channel]).get(m.channel)  # type: ignore[attr-defined]
+            except Exception:
+                label = None
+        return notices.dm_where(label, author_is_admin=m.user == self.admin_user_id)
+
+    def _permalink(self, m: _Message) -> str | None:
+        permalink = getattr(self.client, "permalink", None)
+        if permalink is None:
+            return None
+        # The bot is not in the admin's DMs, so ask with the admin token first there.
+        order = (True, False) if m.is_dm else (False,)
+        for as_admin in order:
+            link = permalink(m.channel, m.ts, as_admin=as_admin)
+            if link:
+                return link
+        return None
+
     def _alert(self, m: _Message, findings: list[Finding], why: str) -> GuardResult:
-        if m.is_dm:
-            text = notices.dm_alert_admin_text(m.user, m.ts, findings, why)
-        else:
-            text = notices.alert_admin_text(m.user, m.channel, m.ts, findings, why)
+        text = notices.alert_admin_text(m.user, self._where(m), findings, why, self._permalink(m))
         err = self._admin_post(text)
         detail = why + (f" admin_alert_error:{err}" if err else "")
         self._audit(m, findings, "alert", "failed" if err else "ok", detail)
@@ -380,35 +403,36 @@ class SlackGuard:
     def restore(self, vault_id: str, actor: str, reason: str) -> GuardResult:
         """Send a removed original privately to its author (DM from the bot).
 
-        The unlock itself is audited by the vault (needs actor and reason); the restore
-        writes its own audit row with the outcome.
+        The unlock itself is logged by the vault (needs actor and reason); the restore
+        writes its own access log row with the outcome. Neither goes in the detection
+        audit log.
         """
         entry = self.store.vault.unlock(vault_id, actor, reason, tool=TOOL)
         if not entry.user:
             raise VaultError("vault entry has no author to restore to")
         text = notices.restore_dm_text(entry.channel or "", actor, reason, entry.text)
-        detail = f"vault:{vault_id} mode:notify_author actor:{actor} reason:{reason}"
+        detail = f"mode:notify_author author:{entry.user} channel:{entry.channel}"
         try:
             # A user id as the channel posts to the bot's DM with that user.
             self.client.post_message(entry.user, text)
         except SlackActionError as e:
-            self.store.audit.record(
+            self.store.access.record(
                 tool=TOOL,
-                workspace=entry.workspace,
-                channel=entry.channel,
-                user=entry.user,
+                actor=actor,
                 action="restore",
                 result="failed",
+                target=f"vault:{vault_id}",
+                reason=reason,
                 detail=f"{detail} error:{e.code}",
             )
             return GuardResult("restore_failed", e.code, vault_id=vault_id)
-        self.store.audit.record(
+        self.store.access.record(
             tool=TOOL,
-            workspace=entry.workspace,
-            channel=entry.channel,
-            user=entry.user,
+            actor=actor,
             action="restore",
             result="ok",
+            target=f"vault:{vault_id}",
+            reason=reason,
             detail=detail,
         )
         return GuardResult("restored", "sent privately to author", vault_id=vault_id)

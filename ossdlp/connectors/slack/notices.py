@@ -93,13 +93,40 @@ def removed_admin_text(user: str, channel: str, findings: Sequence[Finding], vau
     )
 
 
+WHY_LINES = {
+    "channel is in alert mode": "Alert mode: nothing was deleted.",
+    "dms are in alert mode": "Alert mode: nothing was deleted.",
+    "low confidence": "Low confidence, so nothing was deleted.",
+    "direct message from someone else, v0 only alerts": (
+        "It is someone else's message in a DM, so nothing was deleted."
+    ),
+}
+
+
+def dm_where(label: str | None, *, author_is_admin: bool) -> str:
+    """Where a DM finding happened, from the conversation's display label."""
+    if label == "Your DM (notes to self)":
+        return "in your DM (notes to self)"
+    if label and label.startswith("DM with "):
+        return f"in your {label}" if author_is_admin else "in a DM to the admin"
+    if label and label.startswith("Group DM"):
+        return (
+            f"in a group DM ({label.removeprefix('Group DM: ')})"
+            if ":" in label
+            else "in a group DM"
+        )
+    return "in a direct message"
+
+
 def alert_admin_text(
-    user: str, channel: str, ts: str, findings: Sequence[Finding], why: str
+    user: str, where: str, findings: Sequence[Finding], why: str, link: str | None = None
 ) -> str:
-    return (
-        f"Possible sensitive data in a message from <@{user}> in <#{channel}> "
-        f"(message ts {ts}): {describe(findings)}. Not removed: {why}."
-    )
+    """'<@U> posted a GitHub token `ghp_****gU9e` in #eng. Alert mode: nothing was
+    deleted. <link|Open message>'"""
+    text = f"<@{user}> posted {describe(findings)} {where}. {WHY_LINES.get(why, why)}"
+    if link:
+        text += f" <{link}|Open message>"
+    return text
 
 
 def remove_failed_admin_text(
@@ -146,10 +173,3 @@ def dm_note_text(findings: Sequence[Finding], expiry_days: int) -> str:
 
 def dm_removed_admin_text(user: str, findings: Sequence[Finding], vault_id: str) -> str:
     return f"Removed a direct message from <@{user}>: {describe(findings)}. Vault id `{vault_id}`."
-
-
-def dm_alert_admin_text(user: str, ts: str, findings: Sequence[Finding], why: str) -> str:
-    return (
-        f"Possible sensitive data in a direct message from <@{user}> to the admin "
-        f"(message ts {ts}): {describe(findings)}. Not removed: {why}."
-    )

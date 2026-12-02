@@ -152,7 +152,8 @@ def test_low_confidence_alerts_only(store, client):
     assert client.names() == ["post_message"]
     ch, text = client.calls[0][1], client.calls[0][2]
     assert ch == ADMIN
-    assert "low confidence" in text and "XXXXXXXX" in text
+    assert "Low confidence, so nothing was deleted." in text and "XXXXXXXX" in text
+    assert "<#C1>" in text and "Open message" in text and "1700000000" not in text.split("|")[-1]
     assert fx.aadhaar() not in text
     [row] = store.audit.rows()
     assert (row["action"], row["result"], row["entity_type"]) == ("alert", "ok", "aadhaar")
@@ -293,9 +294,11 @@ def test_restore_sends_original_privately_to_author(store, client):
     [(name, channel, text, thread)] = client.calls
     assert (name, channel, thread) == ("post_message", "UASHA", None)
     assert fx.AWS_KEY in text and "Only you can see this" in text
-    actions = [(r["action"], r["result"]) for r in store.audit.rows()]
-    assert actions[-2:] == [("vault_unlock", "ok"), ("restore", "ok")]
-    assert fx.AWS_KEY not in str(store.audit.rows())
+    actions = [(r["action"], r["result"]) for r in store.access.rows()]
+    assert actions == [("vault_unlock", "ok"), ("restore", "ok")]
+    assert store.access.rows()[-1]["reason"] == "false positive, test key"
+    assert {r["action"] for r in store.audit.rows()} == {"remove"}  # audit: detections only
+    assert fx.AWS_KEY not in str(store.audit.rows()) + str(store.access.rows())
 
 
 def test_restore_needs_reason(store, client):
@@ -314,7 +317,8 @@ def test_restore_failure_audited(store, client):
     removed = guard.handle_event(msg(fx.AWS_KEY))
     client.fail["post_message"] = "channel_not_found"
     assert guard.restore(removed.vault_id, "UADMIN", "r").action == "restore_failed"
-    assert store.audit.rows()[-1]["result"] == "failed"
+    assert store.access.rows()[-1]["action"] == "restore"
+    assert store.access.rows()[-1]["result"] == "failed"
 
 
 def test_restore_repost_mode_not_available():
@@ -372,3 +376,22 @@ def test_network_error_takes_the_failure_path(store):
     assert store.audit.rows()[-1]["result"] == "delete_failed"
     bot.chat_postMessage.assert_called_once()  # admin alert only, no "was removed"
     assert bot.chat_postMessage.call_args.kwargs["channel"] == ADMIN
+
+
+def test_alert_is_readable_no_raw_ts_with_permalink(store, client):
+    guard = make_guard(store, client, mode="alert")
+    guard.handle_event(msg(f"token {fx.GITHUB_PAT}", ts="1796245509.463929"))
+    [(_, ch, text, _)] = client.calls
+    assert ch == ADMIN
+    assert text == (
+        "<@U1> posted a GitHub token `ghp_****q7R8` in <#C1>. Alert mode: nothing was deleted. "
+        "<https://slack.example/archives/C1/p1796245509463929|Open message>"
+    )
+    assert "message ts" not in text
+
+
+def test_alert_without_permalink_still_posts(store, client):
+    client.no_permalink = True
+    make_guard(store, client, mode="alert").handle_event(msg(fx.GITHUB_PAT))
+    text = client.calls[0][2]
+    assert text.endswith("Alert mode: nothing was deleted.")

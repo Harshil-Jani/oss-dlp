@@ -41,6 +41,14 @@ def _purge_loop(store: Store, stop: threading.Event) -> None:
         stop.wait(PURGE_INTERVAL_SECONDS)
 
 
+def _names(store: Store, bot: WebClient, admin: WebClient):
+    from ossdlp.store.names import NameCache
+
+    from .names import SlackNames
+
+    return SlackNames(NameCache(store.audit.db_path), bot, admin)
+
+
 def build(
     config: SlackConfig,
     store: Store,
@@ -75,6 +83,7 @@ def build(
         bot_id=auth.get("bot_id"),
         workspace=auth.get("team_id"),
         admin_user_id=admin_auth.get("user_id"),
+        names=_names(store, app.client, admin),
     )
 
     @app.event("message")

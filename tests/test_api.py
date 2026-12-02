@@ -102,18 +102,31 @@ def test_every_api_route_needs_login(client, method, path):
     assert r.status_code == 401
 
 
-def test_wrong_password_rejected_and_audited(client, populated):
+def test_wrong_password_goes_to_access_log_not_audit(client, populated):
     store = populated[0]
+    audit_before = len(store.audit.rows())
     assert client.post("/api/auth/login", json={"password": "nope"}).status_code == 401
-    assert store.audit.rows()[-1]["action"] == "admin_login"
-    assert store.audit.rows()[-1]["result"] == "failed"
+    [row] = store.access.rows()
+    assert (row["action"], row["result"], row["actor"]) == ("admin_login", "failed", "testclient")
+    assert len(store.audit.rows()) == audit_before
 
 
-def test_login_throttled_after_five_failures(client):
+def test_successful_login_is_not_recorded(client, populated):
+    store = populated[0]
+    audit_before = len(store.audit.rows())
+    login(client)
+    assert store.access.rows() == []
+    assert len(store.audit.rows()) == audit_before
+
+
+def test_lockout_after_five_failures_logged_once(client, populated):
+    store = populated[0]
     for _ in range(5):
         client.post("/api/auth/login", json={"password": "nope"})
     r = client.post("/api/auth/login", json={"password": PASSWORD})
     assert r.status_code == 429
+    actions = [x["action"] for x in store.access.rows()]
+    assert actions.count("admin_login") == 5 and actions.count("admin_lockout") == 1
 
 
 def test_session_cookie_flags(client):
@@ -181,10 +194,22 @@ def test_findings_filters(client):
     assert len(client.get("/api/findings", params=f({"q": "AKIA"})).json()) == 1
 
 
-def test_audit_includes_non_findings(client):
+def test_audit_log_is_detections_only_and_hides_legacy_rows(client, populated):
+    store = populated[0]
+    # Rows written by older versions into the audit table stay in the chain but are hidden.
+    for action in ("admin_login", "vault_unlock", "restore", "vault_purge"):
+        store.audit.record(tool="admin", action=action, result="ok", user="dashboard-admin")
     login(client)
-    actions = {r["action"] for r in client.get("/api/audit", params={"range": "[0,99]"}).json()}
-    assert "admin_login" in actions and "remove" in actions
+    rows = client.get("/api/audit", params={"range": "[0,99]"}).json()
+    assert {r["action"] for r in rows} == {"remove", "alert"}
+    assert client.get("/api/audit").headers["X-Total-Count"] == "4"
+    csv_text = client.get("/api/audit/export.csv").text
+    assert "admin_login" not in csv_text and "vault_purge" not in csv_text
+    assert client.get("/api/audit/verify").json() == {"ok": True, "rows": 8, "first_bad_id": None}
+    legacy = store.audit.rows()[-1]["id"]
+    assert client.get(f"/api/audit/{legacy}").status_code == 404
+    s = client.get("/api/stats").json()
+    assert all(r["action"] in ("remove", "alert") for r in s["latest"])
 
 
 def test_sort_field_cannot_inject_sql(client):
@@ -224,7 +249,7 @@ def test_vault_list_never_leaks_ciphertext_or_plaintext(client, populated):
     assert row["entity_types"] == ["aws_access_key_id", "pan"]
     assert set(row) == {
         "id", "created_at", "expires_at", "tool", "workspace", "channel", "message_ts",
-        "user", "entity_types",
+        "user", "entity_types", "user_name", "channel_name", "workspace_name",
     }  # fmt: skip
     one = client.get(f"/api/vault/{populated[1]}")
     assert fx.AWS_KEY not in one.text and "ciphertext" not in one.json()
@@ -242,13 +267,10 @@ def test_unlock_requires_reason_returns_text_once_and_audits(client, populated):
     assert r.status_code == 200
     assert r.json()["text"] == f"key {fx.AWS_KEY} pan ABCPE1234F"
     assert "no-store" in r.headers["Cache-Control"]
-    last = store.audit.rows()[-1]
-    assert (last["action"], last["result"], last["user"]) == (
-        "vault_unlock",
-        "ok",
-        "dashboard-admin",
-    )
-    assert "incident 7" in last["detail"]
+    last = store.access.rows()[-1]
+    assert (last["action"], last["actor"]) == ("vault_unlock", "dashboard-admin")
+    assert last["reason"] == "incident 7" and last["tool"] == "admin"
+    assert all(r["action"] in ("remove", "alert") for r in store.audit.rows())
     assert fx.AWS_KEY not in str(store.audit.rows())
     assert store.audit.verify_chain().ok
 
@@ -347,3 +369,163 @@ def test_ui_served_when_built(populated, tmp_path):
     assert "admin" in c.get("/").text
     assert c.get("/api/audit").status_code == 401  # API still wins over static files
     assert c.get("/").headers["X-Frame-Options"] == "DENY"
+
+
+# Access log -------------------------------------------------------------------
+
+
+def test_access_log_endpoints(client, populated):
+    _, vid, _ = populated
+    client.post("/api/auth/login", json={"password": "nope"})
+    csrf = login(client)
+    h = {"X-CSRF-Token": csrf}
+    client.post(f"/api/vault/{vid}/unlock", json={"reason": "incident 9"}, headers=h)
+    client.post(f"/api/vault/{vid}/restore", json={"reason": "false alarm"}, headers=h)
+    r = client.get("/api/access", params={"sort": '["id","ASC"]'})
+    assert r.headers["Content-Range"].startswith("access 0-")
+    # the fake restore unlocks through the vault (as the real one does), no restore row
+    actions = [x["action"] for x in r.json()]
+    assert actions == ["admin_login", "vault_unlock", "vault_unlock"]
+    assert [x["reason"] for x in r.json()][1:] == ["incident 9", "false alarm"]
+    only = client.get("/api/access", params={"filter": '{"action":"admin_login"}'}).json()
+    assert [x["action"] for x in only] == ["admin_login"]
+    assert client.get("/api/access/verify").json()["ok"] is True
+    exp = client.get("/api/access/export.csv")
+    assert exp.headers["content-type"].startswith("text/csv") and "incident 9" in exp.text
+    assert fx.AWS_KEY not in r.text + exp.text
+    assert client.get("/api/access/99999").status_code == 404
+
+
+def test_access_log_needs_login(client):
+    for path in ("/api/access", "/api/access/verify", "/api/access/export.csv"):
+        assert client.get(path).status_code == 401
+
+
+# Names ------------------------------------------------------------------------
+
+USERS = {
+    "UMEERA": "Meera S",
+    "UASHA": "Asha Rao",
+    "UADMIN": "Harshil Jani",
+    "URAVI": "Ravi K",
+    "UBOT": "OSS-DLP",
+}
+CONVS = {
+    "CENG": {"name": "eng", "is_private": False},
+    "COPS": {"name": "ops", "is_private": True},
+    "DSELF": {"is_im": True, "user": "UADMIN"},
+    "DRAVI": {"is_im": True, "user": "URAVI"},
+    "GMP": {"is_mpim": True, "name": "mpdm-x"},
+}
+
+
+class FakeNamesClient:
+    def __init__(self, fail=False):
+        self.fail = fail
+        self.calls = 0
+
+    def _maybe(self):
+        self.calls += 1
+        if self.fail:
+            raise RuntimeError("missing_scope")
+
+    def users_info(self, *, user):
+        self._maybe()
+        return {"user": {"real_name": USERS.get(user, "")}}
+
+    def conversations_info(self, *, channel):
+        self._maybe()
+        return {"channel": CONVS[channel]}
+
+    def conversations_members(self, *, channel):
+        self._maybe()
+        return {"members": ["UADMIN", "UASHA", "URAVI"]}
+
+    def auth_test(self):
+        self._maybe()
+        return {"user_id": "UADMIN", "team_id": "T1", "team": "Acme"}
+
+
+def _names(store, fail=False):
+    from ossdlp.connectors.slack.names import SlackNames
+    from ossdlp.store.names import NameCache
+
+    c = FakeNamesClient(fail)
+    return SlackNames(NameCache(store.audit.db_path), c, c), c
+
+
+def _app_with_names(store, names):
+    status = {
+        "connected": True,
+        "bot": {"ok": True, "user_id": "UBOT"},
+        "admin": {"ok": True, "user_id": "UADMIN"},
+    }
+    deps = ApiDeps(
+        store=store,
+        auth=AdminAuth(PASSWORD),
+        dist_dir=None,
+        names=names,
+        slack_status=lambda: status,
+        allowed_hosts=["testserver"],
+    )
+    return TestClient(create_app(deps))
+
+
+def test_lists_show_names_with_ids_kept(populated):
+    store = populated[0]
+    names, _ = _names(store)
+    c = _app_with_names(store, names)
+    login(c)
+    rows = c.get("/api/findings", params={"range": "[0,99]", "sort": '["id","ASC"]'}).json()
+    first = rows[0]
+    assert (first["user"], first["user_name"]) == ("UASHA", "Asha Rao")
+    assert (first["channel"], first["channel_name"]) == ("CENG", "#eng")
+    assert first["workspace_name"] == "Acme"
+    assert {v["channel_name"] for v in c.get("/api/vault").json()} == {"#eng", "#ops"}
+    slack = c.get("/api/connectors/slack").json()
+    assert (slack["bot_user_name"], slack["admin_user_name"]) == ("OSS-DLP", "Harshil Jani")
+    assert all(r["user_name"] for r in c.get("/api/stats").json()["latest"])
+    assert all(r["user"].startswith("U") for r in store.audit.rows())  # table keeps ids
+
+
+def test_dm_labels(populated):
+    names, _ = _names(populated[0])
+    assert names.conversations(["DSELF", "DRAVI", "GMP"]) == {
+        "DSELF": "Your DM (notes to self)",
+        "DRAVI": "DM with Ravi K",
+        "GMP": "Group DM: Asha Rao, Ravi K",
+    }
+    assert names.annotate([{"user": "dashboard-admin"}])[0]["user_name"] == "Dashboard admin"
+
+
+def test_names_are_cached(populated):
+    names, client = _names(populated[0])
+    names.users(["UASHA"])
+    n = client.calls
+    names.users(["UASHA"])
+    assert client.calls == n
+
+
+def test_api_failure_falls_back_to_ids(populated):
+    store = populated[0]
+    names, client = _names(store, fail=True)
+    c = _app_with_names(store, names)
+    login(c)
+    r = c.get("/api/findings")
+    assert r.status_code == 200
+    assert all(x["user_name"] is None and x["channel_name"] is None for x in r.json())
+    n = client.calls
+    c.get("/api/findings")
+    assert client.calls == n  # failures are remembered, no retry storm
+
+
+def test_search_by_name(populated):
+    store = populated[0]
+    names, _ = _names(store)
+    c = _app_with_names(store, names)
+    login(c)
+    c.get("/api/findings", params={"range": "[0,99]"})  # warms the name cache
+    hits = c.get("/api/findings", params={"filter": '{"q":"Asha"}'}).json()
+    assert hits and all(h["user"] == "UASHA" for h in hits)
+    eng = c.get("/api/findings", params={"filter": '{"q":"#eng"}'}).json()
+    assert eng and all(h["channel"] == "CENG" for h in eng)

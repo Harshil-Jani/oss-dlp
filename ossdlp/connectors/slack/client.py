@@ -37,6 +37,8 @@ class SlackClient(Protocol):
         self, channel: str, user: str, text: str, thread_ts: str | None = None
     ) -> None: ...
 
+    def permalink(self, channel: str, ts: str, *, as_admin: bool = False) -> str | None: ...
+
 
 def _code(e: SlackApiError) -> str:
     try:
@@ -97,3 +99,13 @@ class SlackWebClient:
             raise SlackActionError(_code(e)) from e
         except Exception as e:  # network errors, timeouts: same failure path as API errors
             raise SlackActionError(f"transport_error:{type(e).__name__}") from e
+
+    def permalink(self, channel: str, ts: str, *, as_admin: bool = False) -> str | None:
+        """Link to a message (chat.getPermalink, no scope needed). None if unavailable."""
+        client = self.admin if as_admin else self.bot
+        if client is None:
+            return None
+        try:
+            return str(client.chat_getPermalink(channel=channel, message_ts=ts)["permalink"])
+        except Exception:  # not visible to this token, network: the alert goes out without it
+            return None

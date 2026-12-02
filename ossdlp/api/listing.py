@@ -85,8 +85,13 @@ def where(
     exact: dict[str, str],
     search: tuple[str, ...] = (),
     date_column: str | None = None,
+    q_ids: dict[str, list[str]] | None = None,
 ) -> tuple[str, list[object]]:
-    """Build a WHERE clause. ``exact`` maps filter key -> column (whitelist)."""
+    """Build a WHERE clause. ``exact`` maps filter key -> column (whitelist).
+
+    ``q_ids`` (column -> ids whose display name matched the search) widens the ``q``
+    search so people can search by name while the table keeps ids.
+    """
     clauses: list[str] = []
     params: list[object] = []
     for key, value in filters.items():
@@ -103,8 +108,13 @@ def where(
                 params.append(str(value))
         elif key == "q" and search and isinstance(value, str) and value.strip():
             like = f"%{value.strip()}%"
-            clauses.append("(" + " OR ".join(f"{c} LIKE ?" for c in search) + ")")
+            ors = [f"{c} LIKE ?" for c in search]
             params.extend([like] * len(search))
+            for col, ids in (q_ids or {}).items():
+                if ids:
+                    ors.append(f"{col} IN ({', '.join('?' * len(ids))})")
+                    params.extend(ids)
+            clauses.append("(" + " OR ".join(ors) + ")")
         elif date_column and key in ("date_gte", "date_lte"):
             bound = date_bound(value, upper=key == "date_lte")
             if bound:

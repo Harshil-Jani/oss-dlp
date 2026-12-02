@@ -37,6 +37,13 @@ oauth_config:
       # chat:write for it; im:write is requested so opening the DM cannot be refused
       # with channel_not_found.
       - im:write
+      # Display only: show names instead of ids in the admin dashboard.
+      # users.info (people's names):
+      - users:read
+      # conversations.info for public channels ("#name"):
+      - channels:read
+      # conversations.info for private channels the bot is in:
+      - groups:read
     user:
       # Used only to call chat.delete on other people's messages. A bot token can only
       # delete the bot's own messages, and a user token can only delete what that user
@@ -50,6 +57,11 @@ oauth_config:
       - im:history
       # Receive messages in group DMs the admin is in (message.mpim user event).
       - mpim:history
+      # Display only: name the admin's DMs and group DMs in the dashboard ("Your DM (notes
+      # to self)", "DM with Asha", "Group DM: ..."). The bot is not a member of those, so
+      # conversations.info / conversations.members run with the admin's token.
+      - im:read
+      - mpim:read
 settings:
   event_subscriptions:
     bot_events:
