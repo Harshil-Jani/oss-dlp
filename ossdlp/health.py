@@ -54,3 +54,34 @@ def check_http(url: str, timeout: float = 4.0) -> tuple[bool, str]:
     if body.get("ok") is True:
         return True, f"ok, version {body.get('version')}"
     return False, f"{url}: unexpected body {body}"
+
+
+DEMO_PORT = 8788
+ADMIN_PORT = 8787
+
+
+def role_from_cmdline(argv: list[str]) -> tuple[str, int | None]:
+    """What the container runs, from PID 1's argv: ("http", port), ("heartbeat", None) or
+    ("none", None) for one-off commands. Works with or without an init process in front."""
+    for i, a in enumerate(argv):
+        if a in ("slack", "telegram"):
+            return "heartbeat", None
+        if a in ("serve", "demo"):
+            port = DEMO_PORT if a == "demo" else ADMIN_PORT
+            rest = argv[i + 1 :]
+            for j, r in enumerate(rest):
+                if r == "--port" and j + 1 < len(rest):
+                    port = int(rest[j + 1])
+                elif r.startswith("--port="):
+                    port = int(r.split("=", 1)[1])
+            return "http", port
+    return "none", None
+
+
+def pid1_argv(path: str = "/proc/1/cmdline") -> list[str] | None:
+    try:
+        with open(path, "rb") as fh:
+            raw = fh.read()
+    except OSError:
+        return None
+    return [a.decode(errors="replace") for a in raw.split(b"\0") if a]

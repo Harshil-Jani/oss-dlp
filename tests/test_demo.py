@@ -148,3 +148,16 @@ def test_live_api_health_is_not_demo(tmp_path):
     health = c.get("/api/health").json()
     assert health["ok"] is True and health["demo"] is False
     assert c.get("/api/findings").status_code == 401
+
+
+def test_demo_in_container_allows_only_all_interfaces(monkeypatch, capsys):
+    # OSSDLP_IN_CONTAINER=1 is set by the image: 0.0.0.0 inside the container is allowed
+    # (Docker publishes it on the host's 127.0.0.1), any other address still is not.
+    monkeypatch.setenv("OSSDLP_IN_CONTAINER", "1")
+    assert run(host="192.168.1.5", port=1, data=None, open_browser=False, simulate=False) == 2
+    assert "only listens on localhost" in capsys.readouterr().err
+
+
+def test_demo_outside_container_refuses_all_interfaces(monkeypatch, capsys):
+    monkeypatch.delenv("OSSDLP_IN_CONTAINER", raising=False)
+    assert run(host="0.0.0.0", port=1, data=None, open_browser=False, simulate=False) == 2  # noqa: S104

@@ -215,8 +215,26 @@ def _cmd_demo(args: argparse.Namespace) -> int:
 def _cmd_healthcheck(args: argparse.Namespace) -> int:
     from pathlib import Path
 
-    from ossdlp.health import check_heartbeat, check_http, heartbeat_path
+    from ossdlp.health import (
+        check_heartbeat,
+        check_http,
+        heartbeat_path,
+        pid1_argv,
+        role_from_cmdline,
+    )
 
+    if args.auto:  # the image's HEALTHCHECK: decide from what PID 1 is running
+        argv = pid1_argv()
+        if argv is None:
+            print("unhealthy: cannot read /proc/1/cmdline", file=sys.stderr)
+            return 1
+        role, port = role_from_cmdline(argv)
+        if role == "none":
+            print("healthy: one-off command")
+            return 0
+        args.heartbeat = role == "heartbeat"
+        if port:
+            args.port = port
     if args.heartbeat:
         path = Path(args.file) if args.file else heartbeat_path()
         if path is None:
@@ -270,7 +288,11 @@ def build_parser() -> argparse.ArgumentParser:
     sv.set_defaults(func=_cmd_serve)
 
     dm = sub.add_parser("demo", help="dashboard with fake data, no tokens needed")
-    dm.add_argument("--host", default="127.0.0.1", help="localhost only (no password)")
+    dm.add_argument(
+        "--host",
+        default=None,
+        help="localhost only, no password (default 127.0.0.1; 0.0.0.0 inside the image)",
+    )
     dm.add_argument("--port", type=int, default=8788)
     dm.add_argument("--data", help="keep the demo store in this folder (default: temp, removed)")
     dm.add_argument("--no-open", action="store_true", help="do not open the browser")
@@ -282,6 +304,7 @@ def build_parser() -> argparse.ArgumentParser:
     tg.set_defaults(func=_cmd_telegram)
 
     hc = sub.add_parser("healthcheck", help="container health check")
+    hc.add_argument("--auto", action="store_true", help="pick the check from PID 1 (image)")
     hc.add_argument("--heartbeat", action="store_true", help="check a connector heartbeat file")
     hc.add_argument("--file", help="heartbeat file (default: $OSSDLP_HEARTBEAT_FILE)")
     hc.add_argument("--max-age", type=float, default=120, help="seconds (default 120)")
@@ -301,7 +324,18 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def _exit_on_sigterm(signum: int, frame: object) -> None:
+    raise SystemExit(0)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
+    import signal
+
+    # In a container ossdlp is PID 1, and PID 1 ignores SIGTERM unless it sets a handler,
+    # so `docker stop` would wait 10 s and kill it. Exit cleanly instead. (uvicorn, used
+    # by serve and demo, installs its own handlers on top of this.)
+    if signal.getsignal(signal.SIGTERM) is signal.SIG_DFL:
+        signal.signal(signal.SIGTERM, _exit_on_sigterm)
     args = build_parser().parse_args(argv)
     try:
         return int(args.func(args))

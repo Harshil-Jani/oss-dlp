@@ -96,3 +96,33 @@ def test_config_path_that_is_a_directory_is_one_line(monkeypatch, tmp_path, caps
     cfg.mkdir()  # what Docker creates when the mounted file is missing
     assert main(["telegram", "--config", str(cfg)]) == 2
     assert "is a directory" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "argv,expected",
+    [
+        (
+            ["/app/.venv/bin/python", "/app/.venv/bin/ossdlp", "serve", "--host", "0.0.0.0"],  # noqa: S104
+            ("http", 8787),
+        ),
+        (["/sbin/docker-init", "--", "ossdlp", "serve", "--port", "9000"], ("http", 9000)),
+        (["python", "ossdlp", "demo", "--port=8799"], ("http", 8799)),
+        (["python", "ossdlp", "demo"], ("http", 8788)),
+        (["python", "ossdlp", "slack"], ("heartbeat", None)),
+        (["python", "ossdlp", "telegram", "--config", "/config/ossdlp.yaml"], ("heartbeat", None)),
+        (["python", "ossdlp", "keygen"], ("none", None)),
+    ],
+)
+def test_healthcheck_role_from_pid1(argv, expected):
+    from ossdlp.health import role_from_cmdline
+
+    assert role_from_cmdline(argv) == expected
+
+
+def test_pid1_argv_reads_nul_separated(tmp_path):
+    from ossdlp.health import pid1_argv
+
+    f = tmp_path / "cmdline"
+    f.write_bytes(b"python\0ossdlp\0slack\0")
+    assert pid1_argv(str(f)) == ["python", "ossdlp", "slack"]
+    assert pid1_argv(str(tmp_path / "missing")) is None

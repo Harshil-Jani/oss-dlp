@@ -324,12 +324,20 @@ def _simulate(demo: Demo, stop: threading.Event, every: float) -> None:
 
 
 def run(
-    *, host: str, port: int, data: str | None, open_browser: bool, simulate: bool,
+    *, host: str | None, port: int, data: str | None, open_browser: bool, simulate: bool,
     every: float = 10.0,
 ) -> int:  # fmt: skip
-    if host not in LOOPBACK:
+    # Inside the image (OSSDLP_IN_CONTAINER=1) the demo must listen on 0.0.0.0 within the
+    # container so Docker can publish it; the compose file and the documented `docker run`
+    # publish it on the host's 127.0.0.1 only. Outside a container: localhost only.
+    in_container = os.environ.get("OSSDLP_IN_CONTAINER") == "1"
+    if host is None:
+        host = "0.0.0.0" if in_container else "127.0.0.1"  # noqa: S104 (container only)
+    if host not in LOOPBACK and not (in_container and host == "0.0.0.0"):  # noqa: S104
         print("error: the demo has no password, so it only listens on localhost.", file=sys.stderr)
         return 2
+    if in_container:
+        open_browser = False  # no browser in the container; the host opens the URL
 
     import uvicorn
 
@@ -370,7 +378,8 @@ def run(
             restore=restore,
         )
     )
-    url = f"http://{'127.0.0.1' if host == 'localhost' else host}:{port}"
+    shown = "127.0.0.1" if host in ("localhost", "0.0.0.0") else host  # noqa: S104
+    url = f"http://{shown}:{port}"
     stop = threading.Event()
     if simulate:
         threading.Thread(target=_simulate, args=(demo, stop, every), daemon=True).start()
