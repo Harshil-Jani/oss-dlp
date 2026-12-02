@@ -16,8 +16,6 @@ Kept free of Bolt so it can be tested with a fake client. For each message:
 from __future__ import annotations
 
 import logging
-import threading
-from collections import OrderedDict
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
@@ -34,7 +32,6 @@ TOOL = "slack"
 # Subtypes that carry a person's own text. Everything else (message_deleted,
 # channel_join, bot_message, ...) is ignored.
 SCANNED_SUBTYPES = {None, "thread_broadcast", "file_share", "me_message"}
-DEDUPE_SIZE = 10_000
 
 
 @dataclass
@@ -80,8 +77,6 @@ class SlackGuard:
         self.bot_user_id = bot_user_id
         self.bot_id = bot_id
         self.workspace = workspace
-        self._seen: OrderedDict[tuple[str, str, tuple[str, ...]], None] = OrderedDict()
-        self._lock = threading.Lock()
 
     # Event parsing -------------------------------------------------------
 
@@ -123,22 +118,27 @@ class SlackGuard:
             workspace=event.get("team") or msg.get("team") or team_id or self.workspace,
         )
 
-    def _first_time(self, m: _Message, findings: Sequence[Finding]) -> bool:
-        """Socket Mode can redeliver events, and message_changed also fires for link
-        unfurls with unchanged text. Act once per (channel, ts, set of values)."""
-        fps = tuple(sorted(self.store.audit.fingerprint(f.fingerprint_input()) for f in findings))
-        key = (m.channel, m.ts, fps)
-        with self._lock:
-            if key in self._seen:
-                return False
-            self._seen[key] = None
-            if len(self._seen) > DEDUPE_SIZE:
-                self._seen.popitem(last=False)
-            return True
+    def _first_time(self, m: _Message, findings: Sequence[Finding], event_id: str | None) -> bool:
+        """Socket Mode can redeliver events (also after a restart), and message_changed
+        fires for link unfurls with unchanged text. Claim the message in the database
+        before acting, keyed on Slack's event_id and on (channel, ts, findings)."""
+        fps = sorted(self.store.audit.fingerprint(f.fingerprint_input()) for f in findings)
+        digest = self.store.audit.fingerprint("\n".join(fps))
+        return self.store.events.claim(
+            tool=TOOL,
+            workspace=m.workspace,
+            channel=m.channel,
+            message_ts=m.ts,
+            content_digest=digest,
+            source_event_id=event_id,
+        )
 
     # Entry point ---------------------------------------------------------
 
-    def handle_event(self, event: dict, team_id: str | None = None) -> GuardResult:
+    def handle_event(
+        self, event: dict, team_id: str | None = None, event_id: str | None = None
+    ) -> GuardResult:
+        """Handle one message event. ``event_id`` is the envelope's ``event_id``."""
         parsed = self._parse(event, team_id)
         if isinstance(parsed, str):
             return GuardResult("ignored", parsed)
@@ -149,7 +149,7 @@ class SlackGuard:
         findings = scan(m.text)
         if not findings:
             return GuardResult("clean")
-        if not self._first_time(m, findings):
+        if not self._first_time(m, findings, event_id):
             return GuardResult("ignored", "already handled", findings)
 
         if mode is Mode.AUTO and any(f.is_high for f in findings):

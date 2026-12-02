@@ -35,6 +35,7 @@ def _purge_loop(store: Store, stop: threading.Event) -> None:
             n = store.vault.purge_expired()
             if n:
                 log.info("purged %d expired vault entries", n)
+            store.events.prune()
         except Exception:
             log.exception("vault purge failed")
         stop.wait(PURGE_INTERVAL_SECONDS)
@@ -61,8 +62,10 @@ def build(config: SlackConfig, store: Store, env: dict[str, str]) -> tuple[App, 
     )
 
     @app.event("message")
-    def on_message(event, context):  # noqa: ANN001 (Bolt injects these)
-        result = guard.handle_event(event, team_id=context.get("team_id"))
+    def on_message(event, body, context):
+        result = guard.handle_event(
+            event, team_id=context.get("team_id"), event_id=body.get("event_id")
+        )
         if result.action not in ("ignored", "clean"):
             log.info(
                 "%s in %s: %s %s",

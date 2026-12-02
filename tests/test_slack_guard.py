@@ -221,3 +221,62 @@ def test_no_admin_channel_still_removes(store, client):
     assert low.action == "alerted"
     row = store.audit.rows()[-1]
     assert row["result"] == "failed" and "no_admin_channel" in row["detail"]
+
+
+def test_replay_after_restart_does_not_act_twice(db_path, client):
+    """Same event delivered again after the process (store + guard) is re-created."""
+    from ossdlp.store import Store
+    from tests.conftest import HMAC_KEY, VAULT_KEY
+
+    event = msg(fx.AWS_KEY)
+    first = make_guard(Store.open(db_path, vault_key=VAULT_KEY, hmac_key=HMAC_KEY), client)
+    assert first.handle_event(event, event_id="Ev01").action == "removed"
+    n = len(client.calls)
+
+    # "Restart": brand new Store and SlackGuard objects over the same database file.
+    restarted_store = Store.open(db_path, vault_key=VAULT_KEY, hmac_key=HMAC_KEY)
+    restarted = make_guard(restarted_store, FakeSlackClient())
+    again = restarted.handle_event(event, event_id="Ev01")
+    assert (again.action, again.reason) == ("ignored", "already handled")
+    # Slack retry with a different envelope but the same message is also caught.
+    assert restarted.handle_event(event, event_id="Ev02").reason == "already handled"
+    assert len(client.calls) == n
+    assert restarted_store.vault.count() == 1
+    assert len([r for r in restarted_store.audit.rows() if r["action"] == "remove"]) == 1
+
+
+def test_same_event_id_is_never_processed_twice(store, client):
+    guard = make_guard(store, client, mode="alert")
+    assert guard.handle_event(msg(fx.AWS_KEY), event_id="Ev9").action == "alerted"
+    # A different payload under an already-seen event_id is refused by the unique index.
+    other = msg(fx.GITHUB_PAT, ts="1700000099.000000")
+    assert guard.handle_event(other, event_id="Ev9").reason == "already handled"
+
+
+def test_new_edit_with_new_value_still_acts(store, client):
+    guard = make_guard(store, client, mode="alert")
+    base = msg("pan ABCPE1234F", ts="5.0")
+    guard.handle_event(base, event_id="E1")
+    edit = {"type": "message", "subtype": "message_changed", "channel": "C1",
+            "message": msg(f"pan ABCPE1234F and {fx.AWS_KEY}", ts="5.0")}  # fmt: skip
+    assert guard.handle_event(edit, event_id="E2").action == "alerted"
+    assert client.names() == ["post_message", "post_message"]
+
+
+def test_events_table_holds_no_text(store, client, db_path):
+    import sqlite3
+
+    make_guard(store, client).handle_event(msg(f"secret {fx.AWS_KEY}"), event_id="Ev5")
+    with sqlite3.connect(db_path) as conn:
+        rows = conn.execute("SELECT * FROM events").fetchall()
+    assert len(rows) == 1
+    assert fx.AWS_KEY not in str(rows) and "secret" not in str(rows)
+
+
+def test_events_pruned_after_30_days(store):
+    from datetime import timedelta
+
+    from ossdlp.store.audit import utcnow
+
+    store.events.claim(tool="slack", workspace="T", channel="C", message_ts="1", content_digest="d")
+    assert store.events.prune(now=utcnow() + timedelta(days=31)) == 1
