@@ -5,7 +5,9 @@ ossdlp audit export [--out F]   write the audit log as CSV (stdout by default)
 ossdlp audit verify             check the audit hash chain
 ossdlp vault purge              delete expired vault entries
 ossdlp vault unlock ID --actor A --reason R   decrypt one entry (logged)
-ossdlp keygen                   print fresh OSSDLP_VAULT_KEY and OSSDLP_HMAC_KEY values
+ossdlp keygen                   print fresh OSSDLP_VAULT_KEY, OSSDLP_HMAC_KEY and
+                                OSSDLP_ADMIN_PASSWORD values
+ossdlp serve [--host H] [--port P]   admin dashboard + API (default 127.0.0.1:8787)
 ossdlp slack [--config F]       run the Slack connector (Socket Mode)
 """
 
@@ -92,8 +94,53 @@ def _cmd_vault_unlock(args: argparse.Namespace) -> int:
 
 
 def _cmd_keygen(_: argparse.Namespace) -> int:
+    from ossdlp.api.auth import generate_password
+
     print(f"OSSDLP_VAULT_KEY={generate_key()}")
     print(f"OSSDLP_HMAC_KEY={generate_key()}")
+    print(f"OSSDLP_ADMIN_PASSWORD={generate_password()}")
+    return 0
+
+
+LOOPBACK = {"127.0.0.1", "localhost", "::1"}
+
+
+def _cmd_serve(args: argparse.Namespace) -> int:
+    import os
+
+    import uvicorn
+
+    from ossdlp.api import ApiDeps, create_app
+    from ossdlp.api.auth import ADMIN_PASSWORD_ENV, AdminAuth, generate_password
+    from ossdlp.connectors.slack.config import SlackConfig
+
+    password = os.environ.get(ADMIN_PASSWORD_ENV)
+    if not password:
+        password = generate_password()
+        print(
+            f"{ADMIN_PASSWORD_ENV} is not set. Password for this run only (shown once):\n"
+            f"  {password}\n"
+            f"Set {ADMIN_PASSWORD_ENV} in your environment to keep it across restarts.",
+            file=sys.stderr,
+        )
+    if args.host not in LOOPBACK:
+        print(
+            f"warning: listening on {args.host}, not localhost. Put it behind HTTPS and "
+            "restrict who can reach it.",
+            file=sys.stderr,
+        )
+    config = SlackConfig.load(args.config)
+    store = Store.open(args.db, expiry_days=config.vault_expiry_days)
+    hosts = ["127.0.0.1", "localhost", "[::1]"]
+    if args.host not in LOOPBACK:
+        hosts.append(args.host)
+    extra = os.environ.get("OSSDLP_ALLOWED_HOSTS", "")
+    hosts += [h.strip() for h in extra.split(",") if h.strip()]
+    app = create_app(
+        ApiDeps(store=store, auth=AdminAuth(password), config_path=args.config, allowed_hosts=hosts)
+    )
+    print(f"OSS-DLP admin on http://{args.host}:{args.port}", file=sys.stderr)
+    uvicorn.run(app, host=args.host, port=args.port, log_level="info", access_log=False)
     return 0
 
 
@@ -139,6 +186,12 @@ def build_parser() -> argparse.ArgumentParser:
     u.set_defaults(func=_cmd_vault_unlock)
 
     sub.add_parser("keygen", help="print fresh keys").set_defaults(func=_cmd_keygen)
+
+    sv = sub.add_parser("serve", help="run the admin dashboard and API")
+    sv.add_argument("--host", default="127.0.0.1", help="bind address (default 127.0.0.1)")
+    sv.add_argument("--port", type=int, default=8787)
+    sv.add_argument("--config", help="path to ossdlp.yaml (default: $OSSDLP_CONFIG)")
+    sv.set_defaults(func=_cmd_serve)
 
     sl = sub.add_parser("slack", help="run the Slack connector")
     sl.add_argument("--config", help="path to ossdlp.yaml (default: $OSSDLP_CONFIG)")

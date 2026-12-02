@@ -1,0 +1,517 @@
+"""Admin API and dashboard host.
+
+All JSON routes live under /api and need a logged-in session (see auth.py). The built
+admin UI (admin/dist) is served at /. Vault ciphertext is never returned; plaintext is
+returned only by POST /api/vault/{id}/unlock, once, with Cache-Control: no-store, and
+every unlock writes an audit row.
+"""
+
+from __future__ import annotations
+
+import csv
+import io
+import os
+import time
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import yaml
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from ossdlp.connectors.slack.config import SlackConfig
+from ossdlp.store import Store, VaultError
+from ossdlp.store.audit import EXPORT_COLUMNS
+from ossdlp.store.db import connect
+
+from . import listing
+from .auth import CSRF_COOKIE, CSRF_HEADER, SESSION_COOKIE, AdminAuth
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_DIST = REPO_ROOT / "admin" / "dist"
+MANIFEST_PATH = Path(__file__).resolve().parents[1] / "connectors" / "slack" / "manifest.yaml"
+ACTOR = "dashboard-admin"
+FINDING_ACTIONS = ("remove", "alert")
+
+AUDIT_COLUMNS = (
+    "id", "ts", "tool", "workspace", "channel", "user", "entity_type", "action", "result",
+    "masked_snippet", "fingerprint", "detail", "schema_version",
+)  # fmt: skip
+AUDIT_FILTERS = {
+    "id": "id",
+    "entity_type": "entity_type",
+    "channel": "channel",
+    "action": "action",
+    "result": "result",
+    "user": "user",
+    "tool": "tool",
+    "workspace": "workspace",
+}
+AUDIT_SORTABLE = {"id", "ts", "entity_type", "channel", "action", "result", "user"}
+VAULT_COLUMNS = (
+    "id", "created_at", "expires_at", "tool", "workspace", "channel", "message_ts", "user",
+)  # fmt: skip
+VAULT_FILTERS = {"id": "id", "channel": "channel", "user": "user", "tool": "tool"}
+VAULT_SORTABLE = {"created_at", "expires_at", "channel", "user"}
+
+SLACK_CAPABILITIES = {
+    "detect": "socket",
+    "act": "delete_repost",
+    "restore": "notify_author",
+    "where": [
+        "Public channels the bot is in",
+        "Private channels the bot is in",
+        "DMs and group DMs of the admin who installed the app",
+    ],
+    "not_covered": [
+        "DMs the admin is not in",
+        "Deleting other people's DMs (alert only)",
+        "Files, attachments, canvases",
+        "Messages from before it started",
+    ],
+}
+
+
+class ReasonBody(BaseModel):
+    reason: str = Field(min_length=3, max_length=500)
+
+
+class LoginBody(BaseModel):
+    password: str = Field(min_length=1, max_length=200)
+
+
+@dataclass
+class ApiDeps:
+    store: Store
+    auth: AdminAuth
+    config_path: str | None = None
+    dist_dir: Path | None = DEFAULT_DIST
+    # Returns Slack connection facts. Injected in tests; real one calls auth.test.
+    slack_status: Callable[[], dict[str, Any]] | None = None
+    # (vault_id, actor, reason) -> (action, reason). Real one DMs the author via the bot.
+    restore: Callable[[str, str, str], tuple[str, str]] | None = None
+    allowed_hosts: list[str] = field(default_factory=lambda: ["127.0.0.1", "localhost"])
+
+
+def _real_slack_status() -> Callable[[], dict[str, Any]]:
+    cache: dict[str, Any] = {}
+
+    def status() -> dict[str, Any]:
+        if cache and time.monotonic() - cache["at"] < 60:
+            return cache["value"]
+        from slack_sdk import WebClient
+        from slack_sdk.errors import SlackApiError
+
+        out: dict[str, Any] = {"connected": False}
+        for key, env in (("bot", "SLACK_BOT_TOKEN"), ("admin", "SLACK_ADMIN_USER_TOKEN")):
+            token = os.environ.get(env)
+            if not token:
+                out[key] = {"ok": False, "error": f"{env} not set"}
+                continue
+            try:
+                r = WebClient(token=token, timeout=5).auth_test()
+                out[key] = {
+                    "ok": True,
+                    "user_id": r.get("user_id"),
+                    "team_id": r.get("team_id"),
+                    "team": r.get("team"),
+                    "granted_scopes": sorted(
+                        s for s in (r.headers.get("x-oauth-scopes") or "").split(",") if s
+                    ),
+                }
+            except SlackApiError as e:
+                out[key] = {"ok": False, "error": str(e.response.get("error"))}
+            except Exception as e:  # network
+                out[key] = {"ok": False, "error": type(e).__name__}
+        out["connected"] = bool(out["bot"].get("ok") and out["admin"].get("ok"))
+        cache.update(at=time.monotonic(), value=out)
+        return out
+
+    return status
+
+
+def _real_restore(config_path: str | None, store: Store) -> Callable[[str, str, str], tuple]:
+    def restore(vault_id: str, actor: str, reason: str) -> tuple[str, str]:
+        from slack_sdk import WebClient
+
+        from ossdlp.connectors.slack import SlackGuard, SlackWebClient
+
+        token = os.environ.get("SLACK_BOT_TOKEN")
+        if not token:
+            raise HTTPException(503, "SLACK_BOT_TOKEN is not set on the server")
+        config = SlackConfig.load(config_path)
+        guard = SlackGuard(config, store, SlackWebClient(bot=WebClient(token=token), admin=None))
+        r = guard.restore(vault_id, actor, reason)
+        return r.action, r.reason
+
+    return restore
+
+
+def _manifest() -> dict[str, Any]:
+    try:
+        return yaml.safe_load(MANIFEST_PATH.read_text()) or {}
+    except OSError:
+        return {}
+
+
+def create_app(deps: ApiDeps) -> FastAPI:
+    app = FastAPI(title="OSS-DLP admin", docs_url=None, redoc_url=None, openapi_url=None)
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=deps.allowed_hosts)
+    store, auth = deps.store, deps.auth
+    slack_status = deps.slack_status or _real_slack_status()
+    restore_fn = deps.restore or _real_restore(deps.config_path, store)
+
+    @app.middleware("http")
+    async def security_headers(request: Request, call_next):  # noqa: ANN001
+        resp = await call_next(request)
+        resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+        resp.headers.setdefault("X-Frame-Options", "DENY")
+        resp.headers.setdefault("Referrer-Policy", "no-referrer")
+        resp.headers.setdefault(
+            "Content-Security-Policy",
+            "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+            "font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'",
+        )
+        if request.url.path.startswith("/api"):
+            resp.headers.setdefault("Cache-Control", "no-store")
+        return resp
+
+    def require_session(request: Request) -> None:
+        session = auth.get(request.cookies.get(SESSION_COOKIE))
+        if session is None:
+            raise HTTPException(401, "not logged in")
+        if request.method not in ("GET", "HEAD", "OPTIONS"):
+            sent = request.headers.get(CSRF_HEADER, "")
+            if not sent or sent != session.csrf:
+                raise HTTPException(403, "missing or wrong CSRF token")
+
+    authed = [Depends(require_session)]
+
+    # Auth ----------------------------------------------------------------
+
+    @app.post("/api/auth/login")
+    def login(body: LoginBody, request: Request, response: Response) -> dict[str, str]:
+        client = request.client.host if request.client else "unknown"
+        if auth.throttled(client):
+            raise HTTPException(429, "too many failed logins, try again in 15 minutes")
+        if not auth.check_password(client, body.password):
+            store.audit.record(tool="admin", action="admin_login", result="failed", user=client)
+            raise HTTPException(401, "wrong password")
+        sid, csrf = auth.create_session()
+        secure = request.url.scheme == "https"
+        response.set_cookie(
+            SESSION_COOKIE, sid, httponly=True, samesite="strict", secure=secure, path="/"
+        )
+        response.set_cookie(
+            CSRF_COOKIE, csrf, httponly=False, samesite="strict", secure=secure, path="/"
+        )
+        store.audit.record(tool="admin", action="admin_login", result="ok", user=ACTOR)
+        return {"id": "admin", "fullName": "Admin", "csrf": csrf}
+
+    @app.post("/api/auth/logout", dependencies=authed)
+    def logout(request: Request, response: Response) -> dict[str, bool]:
+        auth.end(request.cookies.get(SESSION_COOKIE))
+        response.delete_cookie(SESSION_COOKIE, path="/")
+        response.delete_cookie(CSRF_COOKIE, path="/")
+        return {"ok": True}
+
+    @app.get("/api/auth/me", dependencies=authed)
+    def me() -> dict[str, str]:
+        return {"id": "admin", "fullName": "Admin"}
+
+    # Audit and findings --------------------------------------------------
+
+    def _audit_list(resource: str, q: listing.ListQuery, findings_only: bool) -> JSONResponse:
+        clause, params = listing.where(
+            q.filters,
+            exact=AUDIT_FILTERS,
+            search=("masked_snippet", "detail", "channel", "user", "entity_type"),
+            date_column="ts",
+        )
+        if findings_only:
+            marks = ", ".join("?" * len(FINDING_ACTIONS))
+            clause = (clause + " AND " if clause else " WHERE ") + f"action IN ({marks})"
+            params = [*params, *FINDING_ACTIONS]
+        cols = ", ".join(AUDIT_COLUMNS)
+        with connect(store.audit.db_path) as conn:
+            total = conn.execute(f"SELECT COUNT(*) FROM audit{clause}", params).fetchone()[0]  # noqa: S608
+            rows = conn.execute(
+                f"SELECT {cols} FROM audit{clause} ORDER BY {q.sort_field} {q.sort_order}, id "  # noqa: S608
+                f"{q.sort_order} LIMIT ? OFFSET ?",
+                [*params, q.limit, q.start],
+            ).fetchall()
+        data = [dict(r) for r in rows]
+        return JSONResponse(data, headers=listing.content_range(resource, q, len(data), total))
+
+    def _list_params(request: Request) -> tuple[str | None, str | None, str | None]:
+        p = request.query_params
+        return p.get("sort"), p.get("range"), p.get("filter")
+
+    @app.get("/api/audit", dependencies=authed)
+    def audit_list(request: Request) -> JSONResponse:
+        q = listing.parse(
+            *_list_params(request), sortable=AUDIT_SORTABLE, default_sort=("id", "DESC")
+        )
+        return _audit_list("audit", q, findings_only=False)
+
+    @app.get("/api/findings", dependencies=authed)
+    def findings_list(request: Request) -> JSONResponse:
+        q = listing.parse(
+            *_list_params(request), sortable=AUDIT_SORTABLE, default_sort=("id", "DESC")
+        )
+        return _audit_list("findings", q, findings_only=True)
+
+    @app.get("/api/audit/verify", dependencies=authed)
+    def audit_verify() -> dict[str, Any]:
+        s = store.audit.verify_chain()
+        return {"ok": s.ok, "rows": s.rows, "first_bad_id": s.first_bad_id}
+
+    @app.get("/api/audit/export.csv", dependencies=authed)
+    def audit_export(request: Request) -> StreamingResponse:
+        f = listing._json(request.query_params.get("filter"), {}, "filter")
+        if not isinstance(f, dict):
+            raise HTTPException(400, "filter must be an object")
+        clause, params = listing.where(
+            f, exact=AUDIT_FILTERS, search=("masked_snippet", "detail"), date_column="ts"
+        )
+        cols = ", ".join(EXPORT_COLUMNS)
+
+        def rows() -> Iterator[str]:
+            buf = io.StringIO()
+            w = csv.writer(buf)
+            w.writerow(EXPORT_COLUMNS)
+            with connect(store.audit.db_path) as conn:
+                for r in conn.execute(f"SELECT {cols} FROM audit{clause} ORDER BY id", params):  # noqa: S608
+                    w.writerow(list(r))
+                    if buf.tell() > 64_000:
+                        yield buf.getvalue()
+                        buf.seek(0)
+                        buf.truncate()
+            yield buf.getvalue()
+
+        return StreamingResponse(
+            rows(),
+            media_type="text/csv",
+            headers={"Content-Disposition": 'attachment; filename="ossdlp-audit.csv"'},
+        )
+
+    def _audit_one(resource_findings: bool, row_id: int) -> dict[str, Any]:
+        cols = ", ".join(AUDIT_COLUMNS)
+        with connect(store.audit.db_path) as conn:
+            r = conn.execute(f"SELECT {cols} FROM audit WHERE id = ?", (row_id,)).fetchone()  # noqa: S608
+        if r is None or (resource_findings and r["action"] not in FINDING_ACTIONS):
+            raise HTTPException(404, "not found")
+        return dict(r)
+
+    @app.get("/api/audit/{row_id}", dependencies=authed)
+    def audit_one(row_id: int) -> dict[str, Any]:
+        return _audit_one(False, row_id)
+
+    @app.get("/api/findings/{row_id}", dependencies=authed)
+    def finding_one(row_id: int) -> dict[str, Any]:
+        return _audit_one(True, row_id)
+
+    # Vault ---------------------------------------------------------------
+
+    def _vault_rows(conn, clause: str, params: list, tail: str = "", tail_params=()) -> list[dict]:  # noqa: ANN001
+        cols = ", ".join(VAULT_COLUMNS)
+        rows = conn.execute(f"SELECT {cols} FROM vault{clause}{tail}", [*params, *tail_params])  # noqa: S608
+        out = []
+        for r in rows.fetchall():
+            d = dict(r)
+            types = conn.execute(
+                "SELECT DISTINCT entity_type FROM audit WHERE detail LIKE ? ORDER BY entity_type",
+                (f"vault:{d['id']}%",),
+            ).fetchall()
+            d["entity_types"] = [t[0] for t in types if t[0]]
+            out.append(d)
+        return out
+
+    @app.get("/api/vault", dependencies=authed)
+    def vault_list(request: Request) -> JSONResponse:
+        q = listing.parse(
+            *_list_params(request), sortable=VAULT_SORTABLE, default_sort=("created_at", "DESC")
+        )
+        clause, params = listing.where(
+            q.filters, exact=VAULT_FILTERS, search=("channel", "user"), date_column="created_at"
+        )
+        with connect(store.vault.db_path) as conn:
+            total = conn.execute(f"SELECT COUNT(*) FROM vault{clause}", params).fetchone()[0]  # noqa: S608
+            data = _vault_rows(
+                conn,
+                clause,
+                params,
+                f" ORDER BY {q.sort_field} {q.sort_order} LIMIT ? OFFSET ?",
+                (q.limit, q.start),
+            )
+        return JSONResponse(data, headers=listing.content_range("vault", q, len(data), total))
+
+    @app.get("/api/vault/{entry_id}", dependencies=authed)
+    def vault_one(entry_id: str) -> dict[str, Any]:
+        with connect(store.vault.db_path) as conn:
+            rows = _vault_rows(conn, " WHERE id = ?", [entry_id])
+        if not rows:
+            raise HTTPException(404, "not found")
+        return rows[0]
+
+    @app.post("/api/vault/{entry_id}/unlock", dependencies=authed)
+    def vault_unlock(entry_id: str, body: ReasonBody) -> JSONResponse:
+        try:
+            entry = store.vault.unlock(entry_id, ACTOR, body.reason, tool="admin")
+        except VaultError as e:
+            raise HTTPException(404 if "not_found" in str(e) else 409, str(e)) from e
+        return JSONResponse(
+            {"id": entry.id, "text": entry.text, "channel": entry.channel, "user": entry.user},
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @app.post("/api/vault/{entry_id}/restore", dependencies=authed)
+    def vault_restore(entry_id: str, body: ReasonBody) -> dict[str, str]:
+        try:
+            action, reason = restore_fn(entry_id, ACTOR, body.reason)
+        except VaultError as e:
+            raise HTTPException(404 if "not_found" in str(e) else 409, str(e)) from e
+        if action != "restored":
+            raise HTTPException(502, f"restore failed: {reason}")
+        return {"result": action, "detail": reason}
+
+    # Connectors, config, stats ------------------------------------------
+
+    def _slack_connector() -> dict[str, Any]:
+        m = _manifest()
+        scopes = (m.get("oauth_config") or {}).get("scopes") or {}
+        events = (m.get("settings") or {}).get("event_subscriptions") or {}
+        st = slack_status()
+        return {
+            "id": "slack",
+            "name": "Slack",
+            "connected": bool(st.get("connected")),
+            "bot_user_id": (st.get("bot") or {}).get("user_id"),
+            "admin_user_id": (st.get("admin") or {}).get("user_id"),
+            "team": (st.get("bot") or {}).get("team"),
+            "team_id": (st.get("bot") or {}).get("team_id"),
+            "errors": [
+                f"{k}: {v.get('error')}"
+                for k, v in st.items()
+                if isinstance(v, dict) and not v.get("ok") and v.get("error")
+            ],
+            "granted_scopes": {
+                "bot": (st.get("bot") or {}).get("granted_scopes", []),
+                "user": (st.get("admin") or {}).get("granted_scopes", []),
+            },
+            "manifest_scopes": {"bot": scopes.get("bot", []), "user": scopes.get("user", [])},
+            "events": {
+                "bot": events.get("bot_events", []),
+                "user": events.get("user_events", []),
+            },
+            "socket_mode": bool((m.get("settings") or {}).get("socket_mode_enabled")),
+            "capabilities": SLACK_CAPABILITIES,
+        }
+
+    @app.get("/api/connectors", dependencies=authed)
+    def connectors_list() -> JSONResponse:
+        data = [_slack_connector()]
+        return JSONResponse(
+            data, headers={"Content-Range": "connectors 0-0/1", "X-Total-Count": "1"}
+        )
+
+    @app.get("/api/connectors/{cid}", dependencies=authed)
+    def connector_one(cid: str) -> dict[str, Any]:
+        if cid != "slack":
+            raise HTTPException(404, "not found")
+        return _slack_connector()
+
+    @app.get("/api/config", dependencies=authed)
+    def config_view() -> dict[str, Any]:
+        c = SlackConfig.load(deps.config_path)
+        return {
+            "id": "slack",
+            "mode": c.mode.value,
+            "dms": c.dms.value,
+            "admin_channel": c.admin_channel,
+            "vault_expiry_days": c.vault_expiry_days,
+            "restore": c.restore,
+            "channels": [{"channel": k, "mode": v.value} for k, v in sorted(c.channels.items())],
+            "editable": False,
+        }
+
+    @app.get("/api/stats", dependencies=authed)
+    def stats(days: int = 14) -> dict[str, Any]:
+        days = max(1, min(days, 90))
+        marks = ", ".join("?" * len(FINDING_ACTIONS))
+        with connect(store.audit.db_path) as conn:
+            by_entity = conn.execute(
+                f"SELECT entity_type, COUNT(*) n FROM audit WHERE action IN ({marks}) "  # noqa: S608
+                "GROUP BY entity_type ORDER BY n DESC",
+                FINDING_ACTIONS,
+            ).fetchall()
+            by_day = conn.execute(
+                f"SELECT substr(ts,1,10) day, action, COUNT(*) n FROM audit "  # noqa: S608
+                f"WHERE action IN ({marks}) AND ts >= date('now', ?) GROUP BY day, action",
+                [*FINDING_ACTIONS, f"-{days - 1} days"],
+            ).fetchall()
+            by_action = conn.execute(
+                f"SELECT action, result, COUNT(*) n FROM audit WHERE action IN ({marks}) "  # noqa: S608
+                "GROUP BY action, result",
+                FINDING_ACTIONS,
+            ).fetchall()
+            latest = conn.execute(
+                f"SELECT id, ts, channel, user, entity_type, action, result, masked_snippet "  # noqa: S608
+                f"FROM audit WHERE action IN ({marks}) ORDER BY id DESC LIMIT 8",
+                FINDING_ACTIONS,
+            ).fetchall()
+            vault_count = conn.execute("SELECT COUNT(*) FROM vault").fetchone()[0]
+        from datetime import UTC, datetime, timedelta
+
+        today = datetime.now(UTC).date()
+        series = {
+            (today - timedelta(days=i)).isoformat(): {"removed": 0, "alerted": 0}
+            for i in range(days - 1, -1, -1)
+        }
+        for r in by_day:
+            if r["day"] in series:
+                series[r["day"]]["removed" if r["action"] == "remove" else "alerted"] += r["n"]
+        chain = store.audit.verify_chain()
+        totals = {"removed": 0, "alerted": 0, "failed": 0}
+        for r in by_action:
+            if r["result"] not in ("ok",):
+                totals["failed"] += r["n"]
+            elif r["action"] == "remove":
+                totals["removed"] += r["n"]
+            else:
+                totals["alerted"] += r["n"]
+        return {
+            "totals": {**totals, "vault_entries": vault_count},
+            "by_entity_type": [
+                {"entity_type": r[0] or "unknown", "count": r[1]} for r in by_entity
+            ],
+            "by_day": [{"day": d, **v} for d, v in series.items()],
+            "latest": [dict(r) for r in latest],
+            "chain": {"ok": chain.ok, "rows": chain.rows, "first_bad_id": chain.first_bad_id},
+        }
+
+    @app.get("/healthz")
+    def healthz() -> dict[str, bool]:
+        return {"ok": True}
+
+    @app.api_route("/api/{rest:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
+    def api_not_found(rest: str) -> None:
+        raise HTTPException(404, "not found")
+
+    dist = deps.dist_dir
+    if dist and (dist / "index.html").exists():
+        app.mount("/", StaticFiles(directory=dist, html=True), name="admin")
+    else:
+
+        @app.get("/")
+        def no_ui() -> PlainTextResponse:
+            return PlainTextResponse(
+                "The admin UI is not built. Run: cd admin && npm ci && npm run build", 503
+            )
+
+    return app
