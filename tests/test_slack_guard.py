@@ -355,3 +355,20 @@ def test_db_url_wrapped_as_mailto_by_slack_is_caught(store, client):
 def test_secret_inside_a_slack_link_label_is_caught(store, client):
     text = f"<https://example.com/?token={fx.GITHUB_PAT}|docs>"
     assert make_guard(store, client).handle_event(msg(text)).action == "removed"
+
+
+def test_network_error_takes_the_failure_path(store):
+    from unittest.mock import MagicMock
+
+    from ossdlp.connectors.slack import SlackWebClient
+
+    admin = MagicMock()
+    admin.chat_delete.side_effect = TimeoutError("timed out")
+    bot = MagicMock()
+    guard = make_guard(store, SlackWebClient(bot=bot, admin=admin))
+    result = guard.handle_event(msg(fx.AWS_KEY))
+    assert (result.action, result.reason) == ("remove_failed", "transport_error:TimeoutError")
+    assert store.vault.count() == 0
+    assert store.audit.rows()[-1]["result"] == "delete_failed"
+    bot.chat_postMessage.assert_called_once()  # admin alert only, no "was removed"
+    assert bot.chat_postMessage.call_args.kwargs["channel"] == ADMIN

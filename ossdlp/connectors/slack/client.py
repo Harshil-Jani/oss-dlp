@@ -54,6 +54,8 @@ class SlackWebClient:
             self.admin.chat_delete(channel=channel, ts=ts)
         except SlackApiError as e:
             raise SlackActionError(_code(e)) from e
+        except Exception as e:  # network errors, timeouts: same failure path as API errors
+            raise SlackActionError(f"transport_error:{type(e).__name__}") from e
 
     def post_message(self, channel: str, text: str, thread_ts: str | None = None) -> None:
         try:
@@ -62,6 +64,8 @@ class SlackWebClient:
             )
         except SlackApiError as e:
             raise SlackActionError(_code(e)) from e
+        except Exception as e:  # network errors, timeouts: same failure path as API errors
+            raise SlackActionError(f"transport_error:{type(e).__name__}") from e
 
     def post_ephemeral(
         self, channel: str, user: str, text: str, thread_ts: str | None = None
@@ -70,3 +74,5 @@ class SlackWebClient:
             self.bot.chat_postEphemeral(channel=channel, user=user, text=text, thread_ts=thread_ts)
         except SlackApiError as e:
             raise SlackActionError(_code(e)) from e
+        except Exception as e:  # network errors, timeouts: same failure path as API errors
+            raise SlackActionError(f"transport_error:{type(e).__name__}") from e
