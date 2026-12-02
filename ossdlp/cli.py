@@ -11,6 +11,7 @@ ossdlp keygen                   print fresh OSSDLP_VAULT_KEY, OSSDLP_HMAC_KEY an
                                 OSSDLP_ADMIN_PASSWORD values
 ossdlp serve [--host H] [--port P]   admin dashboard + API (default 127.0.0.1:8787)
 ossdlp slack [--config F]       run the Slack connector (Socket Mode)
+ossdlp telegram [--config F]    run the Telegram connector (long polling)
 """
 
 from __future__ import annotations
@@ -189,6 +190,13 @@ def _cmd_slack_restore(args: argparse.Namespace) -> int:
         return 1
 
 
+def _cmd_telegram(args: argparse.Namespace) -> int:
+    from ossdlp.connectors.telegram.app import main as telegram_main
+
+    telegram_main(args.config)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="ossdlp", description="OSS-DLP data-leak guard")
     p.add_argument("--db", help="SQLite path (default: $OSSDLP_DB_PATH or data/ossdlp.db)")
@@ -228,6 +236,10 @@ def build_parser() -> argparse.ArgumentParser:
     sv.add_argument("--port", type=int, default=8787)
     sv.add_argument("--config", help="path to ossdlp.yaml (default: $OSSDLP_CONFIG)")
     sv.set_defaults(func=_cmd_serve)
+
+    tg = sub.add_parser("telegram", help="run the Telegram connector")
+    tg.add_argument("--config", help="path to ossdlp.yaml (default: $OSSDLP_CONFIG)")
+    tg.set_defaults(func=_cmd_telegram)
 
     sl = sub.add_parser("slack", help="run the Slack connector")
     sl.add_argument("--config", help="path to ossdlp.yaml (default: $OSSDLP_CONFIG)")
