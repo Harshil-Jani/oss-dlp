@@ -17,6 +17,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import yaml
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
@@ -46,6 +47,13 @@ FINDING_ACTIONS = ("remove", "alert")
 # vault_unlock, restore and vault_purge rows from before the access log existed: they
 # stay in the hash chain and are filtered out of every view and export here.
 DETECTION_ACTIONS = FINDING_ACTIONS
+# The dashboard shows times in India Standard Time; the chart buckets days the same way so
+# a bar for "2 Dec" holds exactly the rows the tables show on 2 Dec.
+DISPLAY_TZ = "Asia/Kolkata"
+REASON_MIN = 10
+# First line of every CSV export from `ossdlp demo`, so fake numbers never end up in an
+# audit pack by mistake.
+DEMO_CSV_LINE = "# DEMO DATA\n"
 
 AUDIT_COLUMNS = (
     "id", "ts", "tool", "workspace", "channel", "user", "entity_type", "action", "result",
@@ -112,7 +120,8 @@ TELEGRAM_CAPABILITIES = {
 
 
 class ReasonBody(BaseModel):
-    reason: str = Field(min_length=3, max_length=500)
+    # 10 characters: enough to name a ticket or incident, so the access log says why.
+    reason: str = Field(min_length=REASON_MIN, max_length=500)
 
 
 class LoginBody(BaseModel):
@@ -136,6 +145,8 @@ class ApiDeps:
     telegram_status: Callable[[], dict[str, Any]] | None = None
     # `ossdlp demo`: fake data, no password (the CLI only allows localhost).
     demo: bool = False
+    # Optional support link shown in the sidebar ("Help on WhatsApp"). Hidden when unset.
+    help_url: str | None = field(default_factory=lambda: os.environ.get("OSSDLP_HELP_URL") or None)
 
 
 def _real_slack_status() -> Callable[[], dict[str, Any]]:
@@ -333,8 +344,14 @@ def create_app(deps: ApiDeps) -> FastAPI:
         return {"ok": True}
 
     @app.get("/api/auth/me", dependencies=authed)
-    def me() -> dict[str, str]:
-        return {"id": "admin", "fullName": "Admin"}
+    def me() -> dict[str, Any]:
+        return {
+            "id": "admin",
+            "fullName": "Admin",
+            "demo": deps.demo,
+            "version": __version__,
+            "help_url": deps.help_url,
+        }
 
     # Audit and findings --------------------------------------------------
 
@@ -398,6 +415,8 @@ def create_app(deps: ApiDeps) -> FastAPI:
 
         def rows() -> Iterator[str]:
             buf = io.StringIO()
+            if deps.demo:
+                buf.write(DEMO_CSV_LINE)
             w = csv.writer(buf)
             w.writerow(EXPORT_COLUMNS)
             with connect(store.audit.db_path) as conn:
@@ -414,6 +433,39 @@ def create_app(deps: ApiDeps) -> FastAPI:
             media_type="text/csv",
             headers={"Content-Disposition": 'attachment; filename="ossdlp-audit.csv"'},
         )
+
+    def _facets(filters: dict) -> dict[str, dict[str, int]]:
+        """Counts per entity type and per tool for the type chips. Each facet honours every
+        other active filter but not its own, so the chips show what clicking them gives."""
+        out: dict[str, dict[str, int]] = {}
+        for key, col in (("entity_type", "entity_type"), ("tool", "tool")):
+            others = {k: v for k, v in filters.items() if k != key}
+            clause, params = _detections_where(
+                others, ("masked_snippet", "detail", "channel", "user", "entity_type")
+            )
+            with connect(store.audit.db_path) as conn:
+                rows = conn.execute(
+                    f"SELECT {col} k, COUNT(*) n FROM audit{clause} GROUP BY {col} "  # noqa: S608
+                    "ORDER BY n DESC, k",
+                    params,
+                ).fetchall()
+            out[key] = {str(r["k"] or "unknown"): int(r["n"]) for r in rows}
+        return out
+
+    def _facet_filters(request: Request) -> dict:
+        f = listing._json(request.query_params.get("filter"), {}, "filter")
+        if not isinstance(f, dict):
+            raise HTTPException(400, "filter must be an object")
+        return dict(f)
+
+    # Registered before /{row_id} so "facets" is not read as a row id.
+    @app.get("/api/findings/facets", dependencies=authed)
+    def findings_facets(request: Request) -> dict[str, dict[str, int]]:
+        return _facets(_facet_filters(request))
+
+    @app.get("/api/audit/facets", dependencies=authed)
+    def audit_facets(request: Request) -> dict[str, dict[str, int]]:
+        return _facets(_facet_filters(request))
 
     def _audit_one(row_id: int) -> dict[str, Any]:
         cols = ", ".join(AUDIT_COLUMNS)
@@ -473,6 +525,8 @@ def create_app(deps: ApiDeps) -> FastAPI:
 
         def rows() -> Iterator[str]:
             buf = io.StringIO()
+            if deps.demo:
+                buf.write(DEMO_CSV_LINE)
             w = csv.writer(buf)
             w.writerow(ACCESS_EXPORT_COLUMNS)
             with connect(store.access.db_path) as conn:
@@ -547,12 +601,28 @@ def create_app(deps: ApiDeps) -> FastAPI:
         except VaultError as e:
             raise HTTPException(404 if "not_found" in str(e) else 409, str(e)) from e
         return JSONResponse(
-            {"id": entry.id, "text": entry.text, "channel": entry.channel, "user": entry.user},
+            {
+                "id": entry.id,
+                "text": entry.text,
+                "channel": entry.channel,
+                "user": entry.user,
+                "access_id": _last_access_id(entry_id, "vault_unlock"),
+            },
             headers={"Cache-Control": "no-store"},
         )
 
+    def _last_access_id(entry_id: str, action: str) -> int | None:
+        """Id of the access-log row the unlock or restore just wrote (the UI links to it)."""
+        with connect(store.access.db_path) as conn:
+            r = conn.execute(
+                "SELECT id FROM access_log WHERE action = ? AND actor = ? AND target LIKE ? "
+                "ORDER BY id DESC LIMIT 1",
+                (action, ACTOR, f"%{entry_id}"),
+            ).fetchone()
+        return int(r[0]) if r else None
+
     @app.post("/api/vault/{entry_id}/restore", dependencies=authed)
-    def vault_restore(entry_id: str, body: ReasonBody) -> dict[str, str]:
+    def vault_restore(entry_id: str, body: ReasonBody) -> dict[str, Any]:
         with connect(store.vault.db_path) as conn:
             row = conn.execute("SELECT tool FROM vault WHERE id = ?", (entry_id,)).fetchone()
         if row is not None and row["tool"] != "slack":
@@ -563,7 +633,11 @@ def create_app(deps: ApiDeps) -> FastAPI:
             raise HTTPException(404 if "not_found" in str(e) else 409, str(e)) from e
         if action != "restored":
             raise HTTPException(502, f"restore failed: {reason}")
-        return {"result": action, "detail": reason}
+        return {
+            "result": action,
+            "detail": reason,
+            "access_id": _last_access_id(entry_id, "restore"),
+        }
 
     # Connectors, config, stats ------------------------------------------
 
@@ -637,8 +711,29 @@ def create_app(deps: ApiDeps) -> FastAPI:
             "capabilities": TELEGRAM_CAPABILITIES,
         }
 
+    def _activity() -> dict[str, dict[str, Any]]:
+        """Newest detection and finding count per tool. Not a heartbeat: a quiet but healthy
+        connector has an old last_event_at; liveness is the `connected` status check."""
+        marks = ", ".join("?" * len(FINDING_ACTIONS))
+        with connect(store.audit.db_path) as conn:
+            rows = conn.execute(
+                f"SELECT tool, MAX(ts) last, COUNT(*) n FROM audit WHERE action IN ({marks}) "  # noqa: S608
+                "GROUP BY tool",
+                FINDING_ACTIONS,
+            ).fetchall()
+        return {
+            str(r["tool"]): {"last_event_at": r["last"], "findings_count": r["n"]} for r in rows
+        }
+
     def _connectors() -> list[dict[str, Any]]:
-        return [_slack_connector(), _telegram_connector()]
+        act = _activity()
+        out = []
+        for c in (_slack_connector(), _telegram_connector()):
+            a = act.get(c["id"], {})
+            c["last_event_at"] = a.get("last_event_at")
+            c["findings_count"] = a.get("findings_count", 0)
+            out.append(c)
+        return out
 
     @app.get("/api/connectors", dependencies=authed)
     def connectors_list() -> JSONResponse:
@@ -671,57 +766,97 @@ def create_app(deps: ApiDeps) -> FastAPI:
 
     @app.get("/api/stats", dependencies=authed)
     def stats(days: int = 14) -> dict[str, Any]:
+        """Overview numbers for the last ``days`` days (IST calendar days, today included),
+        plus the same numbers for the period of equal length just before it."""
+        from datetime import datetime, timedelta
+
         days = max(1, min(days, 90))
+        tz = ZoneInfo(DISPLAY_TZ)
+        today = datetime.now(tz).date()
+        start_day = today - timedelta(days=days - 1)
+        prev_start_day = start_day - timedelta(days=days)
+        start = datetime.combine(start_day, datetime.min.time(), tz)
+        prev_start = datetime.combine(prev_start_day, datetime.min.time(), tz)
         marks = ", ".join("?" * len(FINDING_ACTIONS))
+        # Stored ts are UTC ISO strings; compare against UTC bounds, bucket in Python.
+        bound = prev_start.astimezone(ZoneInfo("UTC")).isoformat(timespec="microseconds")
         with connect(store.audit.db_path) as conn:
-            by_entity = conn.execute(
-                f"SELECT entity_type, COUNT(*) n FROM audit WHERE action IN ({marks}) "  # noqa: S608
-                "GROUP BY entity_type ORDER BY n DESC",
-                FINDING_ACTIONS,
-            ).fetchall()
-            by_day = conn.execute(
-                f"SELECT substr(ts,1,10) day, action, COUNT(*) n FROM audit "  # noqa: S608
-                f"WHERE action IN ({marks}) AND ts >= date('now', ?) GROUP BY day, action",
-                [*FINDING_ACTIONS, f"-{days - 1} days"],
-            ).fetchall()
-            by_action = conn.execute(
-                f"SELECT action, result, COUNT(*) n FROM audit WHERE action IN ({marks}) "  # noqa: S608
-                "GROUP BY action, result",
-                FINDING_ACTIONS,
+            rows = conn.execute(
+                f"SELECT ts, tool, entity_type, action, result FROM audit "  # noqa: S608
+                f"WHERE action IN ({marks}) AND ts >= ?",
+                [*FINDING_ACTIONS, bound],
             ).fetchall()
             latest = conn.execute(
-                f"SELECT id, ts, channel, user, entity_type, action, result, masked_snippet "  # noqa: S608
-                f"FROM audit WHERE action IN ({marks}) ORDER BY id DESC LIMIT 8",
+                f"SELECT id, ts, tool, channel, user, entity_type, action, result, "  # noqa: S608
+                f"masked_snippet FROM audit WHERE action IN ({marks}) ORDER BY id DESC LIMIT 8",
                 FINDING_ACTIONS,
             ).fetchall()
             vault_count = conn.execute("SELECT COUNT(*) FROM vault").fetchone()[0]
-        from datetime import UTC, datetime, timedelta
 
-        today = datetime.now(UTC).date()
+        def kind(action: str, result: str) -> str:
+            if result != "ok":
+                return "failed"
+            return "removed" if action == "remove" else "alerted"
+
+        def empty() -> dict[str, int]:
+            return {"findings": 0, "removed": 0, "alerted": 0, "failed": 0}
+
         series = {
-            (today - timedelta(days=i)).isoformat(): {"removed": 0, "alerted": 0}
-            for i in range(days - 1, -1, -1)
-        }
-        for r in by_day:
-            if r["day"] in series:
-                series[r["day"]]["removed" if r["action"] == "remove" else "alerted"] += r["n"]
+            (start_day + timedelta(days=i)).isoformat(): {
+                "removed": 0, "alerted": 0, "failed": 0, "slack": 0, "telegram": 0, "other": 0,
+            }
+            for i in range(days)
+        }  # fmt: skip
+        period, previous = empty(), empty()
+        by_tool: dict[str, dict[str, Any]] = {}
+        by_entity: dict[str, int] = {}
+        for r in rows:
+            try:
+                local = datetime.fromisoformat(r["ts"]).astimezone(tz)
+            except (TypeError, ValueError):
+                continue
+            k = kind(r["action"], r["result"])
+            if local < start:
+                previous["findings"] += 1
+                previous[k] += 1
+                continue
+            period["findings"] += 1
+            period[k] += 1
+            tool = str(r["tool"] or "other")
+            t = by_tool.setdefault(
+                tool, {"tool": tool, "count": 0, "removed": 0, "alerted": 0, "failed": 0}
+            )
+            t["count"] += 1
+            t[k] += 1
+            ent = r["entity_type"] or "unknown"
+            by_entity[ent] = by_entity.get(ent, 0) + 1
+            day = series.get(local.date().isoformat())
+            if day is not None:
+                # removed/alerted keep their old meaning (action), failed is counted apart
+                day["removed" if r["action"] == "remove" else "alerted"] += 1
+                if k == "failed":
+                    day["failed"] += 1
+                day[tool if tool in ("slack", "telegram") else "other"] += 1
         chain = store.audit.verify_chain()
-        totals = {"removed": 0, "alerted": 0, "failed": 0}
-        for r in by_action:
-            if r["result"] not in ("ok",):
-                totals["failed"] += r["n"]
-            elif r["action"] == "remove":
-                totals["removed"] += r["n"]
-            else:
-                totals["alerted"] += r["n"]
         return {
-            "totals": {**totals, "vault_entries": vault_count},
+            "days": days,
+            "tz": DISPLAY_TZ,
+            "since": start_day.isoformat(),
+            "totals": {**period, "vault_entries": vault_count},
+            "previous": previous,
+            "by_tool": sorted(by_tool.values(), key=lambda t: (-t["count"], t["tool"])),
             "by_entity_type": [
-                {"entity_type": r[0] or "unknown", "count": r[1]} for r in by_entity
+                {"entity_type": e, "count": n}
+                for e, n in sorted(by_entity.items(), key=lambda x: (-x[1], x[0]))
             ],
             "by_day": [{"day": d, **v} for d, v in series.items()],
             "latest": annotate([dict(r) for r in latest]),
-            "chain": {"ok": chain.ok, "rows": chain.rows, "first_bad_id": chain.first_bad_id},
+            "chain": {
+                "ok": chain.ok,
+                "rows": chain.rows,
+                "first_bad_id": chain.first_bad_id,
+                "checked_at": datetime.now(ZoneInfo("UTC")).isoformat(timespec="seconds"),
+            },
         }
 
     @app.get("/api/health")

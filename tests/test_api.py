@@ -278,7 +278,7 @@ def test_unlock_requires_reason_returns_text_once_and_audits(client, populated):
 def test_unlock_unknown_id(client):
     csrf = login(client)
     r = client.post(
-        "/api/vault/nope/unlock", json={"reason": "abc"}, headers={"X-CSRF-Token": csrf}
+        "/api/vault/nope/unlock", json={"reason": "incident 12345"}, headers={"X-CSRF-Token": csrf}
     )
     assert r.status_code == 404
 
@@ -581,9 +581,11 @@ def test_telegram_rows_named_filterable_and_card(store, monkeypatch):
     assert tg["chats_seen"] == [{"id": CHAT, "title": "Eng team"}]
     assert tg["capabilities"]["act"] == "delete_notice"
     h = {"X-CSRF-Token": csrf}
-    resp = c.post(f"/api/vault/{r.vault_id}/restore", json={"reason": "test it"}, headers=h)
+    resp = c.post(f"/api/vault/{r.vault_id}/restore", json={"reason": "author asks"}, headers=h)
     assert resp.status_code == 409 and "telegram" in resp.json()["detail"]
     assert (
-        c.post(f"/api/vault/{r.vault_id}/unlock", json={"reason": "check"}, headers=h).status_code
+        c.post(
+            f"/api/vault/{r.vault_id}/unlock", json={"reason": "check it 1"}, headers=h
+        ).status_code
         == 200
     )
