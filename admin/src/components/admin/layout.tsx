@@ -10,6 +10,7 @@ import { AppSidebar } from "@/components/admin/app-sidebar";
 import { RefreshButton } from "@/components/admin/refresh-button";
 import { Error } from "@/components/admin/error";
 import { Loading } from "@/components/admin/loading";
+import { DemoBanner } from "@/components/common";
 
 /**
  * The main application layout with sidebar, header, and content area.
@@ -44,6 +45,7 @@ export const Layout = (props: CoreLayoutProps) => {
           <RefreshButton />
           <UserMenu />
         </header>
+        <DemoBanner />
         <ErrorBoundary
           onError={handleError}
           fallbackRender={({ error, resetErrorBoundary }) => (

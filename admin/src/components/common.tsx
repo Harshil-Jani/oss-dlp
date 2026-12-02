@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { Badge } from "@/components/ui/badge"
 import { entityLabel } from "@/lib/api"
 import { cn } from "@/lib/utils"
@@ -126,3 +126,21 @@ export const Where = ({ r }: { r: NamedRow | Record<string, unknown> }) => (
 
 export const ToolBadge = ({ tool }: { tool?: string | null }) =>
   tool ? <span className="text-xs text-muted-foreground">{tool === "telegram" ? "Telegram" : tool === "slack" ? "Slack" : tool}</span> : null
+
+/** Shown on every page when the server runs `ossdlp demo`. */
+export const DemoBanner = () => {
+  const [demo, setDemo] = useState(false)
+  useEffect(() => {
+    fetch("/api/health", { credentials: "same-origin" })
+      .then((r) => r.json())
+      .then((j: { demo?: boolean }) => setDemo(Boolean(j.demo)))
+      .catch(() => setDemo(false))
+  }, [])
+  if (!demo) return null
+  return (
+    <div className="mx-4 mb-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+      <strong>Demo data.</strong> Everything here is fake: invented people, channels and keys. Nothing is
+      connected to Slack or Telegram.
+    </div>
+  )
+}

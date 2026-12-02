@@ -109,14 +109,14 @@ export const Dashboard = () => {
     <div className="mx-auto w-full max-w-6xl">
       <PageHeader
         title="Overview"
-        description="What OSS-DLP found in Slack, what it removed, and whether the audit trail is intact."
+        description="What OSS-DLP found in your work tools, what it removed, and whether the audit trail is intact."
         actions={<ChainStatus ok={stats.chain.ok} rows={stats.chain.rows} firstBad={stats.chain.first_bad_id} />}
       />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Removed" value={totals.removed} hint="Messages deleted and replaced by a masked notice" />
         <Stat label="Alerts" value={totals.alerted} hint="Low confidence or alert-only, sent to the admin" />
         <Stat label="In the vault" value={totals.vault_entries} hint="Encrypted originals, purged after expiry" />
-        <Stat label="Failed actions" value={totals.failed} hint="Deletes or alerts Slack refused" />
+        <Stat label="Failed actions" value={totals.failed} hint="Deletes or alerts the tool refused" />
       </div>
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">

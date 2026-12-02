@@ -7,6 +7,7 @@ type Connector = {
   id: string
   name: string
   connected: boolean
+  demo?: boolean
   bot_user_id?: string
   admin_user_id?: string
   bot_user_name?: string | null
@@ -57,6 +58,12 @@ const Scopes = ({ wanted, granted }: { wanted: string[]; granted: string[] }) =>
   )
 }
 
+const DemoBadge = () => (
+  <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-900">
+    Demo
+  </Badge>
+)
+
 const ConnectorCard = ({ c }: { c: Connector }) => (
   <Card>
     <CardHeader>
@@ -68,7 +75,9 @@ const ConnectorCard = ({ c }: { c: Connector }) => (
             {c.team_id ? ` (${c.team_id})` : ""}
           </CardDescription>
         </div>
-        {c.connected ? (
+        {c.demo ? (
+          <DemoBadge />
+        ) : c.connected ? (
           <Badge variant="outline" className="border-emerald-300 bg-emerald-50 text-emerald-800">
             Connected
           </Badge>
@@ -111,6 +120,7 @@ type TelegramConnector = {
   id: "telegram"
   name: string
   connected: boolean
+  demo?: boolean
   bot_username?: string | null
   errors: string[]
   chats_seen: { id: string; title?: string | null }[]
@@ -125,7 +135,9 @@ const TelegramCard = ({ c }: { c: TelegramConnector }) => (
           <CardTitle className="text-xl">{c.name}</CardTitle>
           <CardDescription>{c.bot_username ? `@${c.bot_username}` : "Bot not running here"}</CardDescription>
         </div>
-        {c.connected ? (
+        {c.demo ? (
+          <DemoBadge />
+        ) : c.connected ? (
           <Badge variant="outline" className="border-emerald-300 bg-emerald-50 text-emerald-800">Connected</Badge>
         ) : (
           <Badge variant="outline" className="border-border text-muted-foreground">Not connected</Badge>
