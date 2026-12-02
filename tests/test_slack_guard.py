@@ -322,3 +322,36 @@ def test_restore_repost_mode_not_available():
 
     with pytest.raises(ConfigError):
         SlackConfig.from_dict({"restore": "repost"})
+
+
+@pytest.mark.parametrize(
+    ("encoded", "plain"),
+    [
+        (
+            "db: postgres://app:<mailto:S3cretPw9@db.example.com|S3cretPw9@db.example.com>:5432/x",
+            "db: postgres://app:S3cretPw9@db.example.com:5432/x",
+        ),
+        ("<https://example.com/a?b=1&amp;c=2>", "https://example.com/a?b=1&c=2"),
+        ("<https://example.com|example.com>", "https://example.com"),
+        ("<https://evil.example|click here>", "https://evil.example click here"),
+        ("<@U1> <#C1|eng> <!here> &lt;b&gt;", "<@U1> <#C1|eng> <!here> <b>"),
+    ],
+)  # fmt: skip
+def test_slack_text_normalised(encoded, plain):
+    from ossdlp.connectors.slack.guard import slack_plain_text
+
+    assert slack_plain_text(encoded) == plain
+
+
+def test_db_url_wrapped_as_mailto_by_slack_is_caught(store, client):
+    text = "prod db postgres://app:<mailto:S3cretPw9@db.example.com|S3cretPw9@db.example.com>/x"
+    result = make_guard(store, client).handle_event(msg(text))
+    assert result.action == "removed"
+    assert [f.entity_type for f in result.findings] == ["db_connection_url"]
+    # The vault keeps the message exactly as Slack sent it.
+    assert store.vault.unlock(result.vault_id, "a", "r").text == text
+
+
+def test_secret_inside_a_slack_link_label_is_caught(store, client):
+    text = f"<https://example.com/?token={fx.GITHUB_PAT}|docs>"
+    assert make_guard(store, client).handle_event(msg(text)).action == "removed"

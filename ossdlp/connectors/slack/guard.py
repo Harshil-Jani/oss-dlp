@@ -20,6 +20,7 @@ public repost would re-expose the value to everyone.
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
@@ -36,6 +37,33 @@ TOOL = "slack"
 # Subtypes that carry a person's own text. Everything else (message_deleted,
 # channel_join, bot_message, ...) is ignored.
 SCANNED_SUBTYPES = {None, "thread_broadcast", "file_share", "me_message"}
+
+
+_SLACK_LINK = re.compile(r"<([^<>|@#!][^<>|]*)(?:\|([^<>]*))?>")
+
+
+def slack_plain_text(text: str) -> str:
+    """Undo Slack's message encoding before scanning.
+
+    Slack sends ``&``, ``<`` and ``>`` as entities and wraps links and emails as
+    ``<url|label>`` / ``<mailto:a@b|a@b>``. A connection URL such as
+    ``postgres://u:pw@host.tld/db`` can arrive with the ``pw@host.tld`` part wrapped as a
+    mailto link, which would hide the password from the scanner. Mentions (``<@U..>``,
+    ``<#C..>``, ``<!here>``) are left alone. The vault still stores the text as received.
+    """
+
+    def unwrap(m: re.Match[str]) -> str:
+        target, label = m.group(1), m.group(2)
+        if label is None:
+            return target
+        if target.startswith("mailto:"):
+            return label
+        if label in (target, re.sub(r"^[a-z][a-z0-9+.-]*://", "", target)):
+            return target
+        return f"{target} {label}"
+
+    plain = _SLACK_LINK.sub(unwrap, text)
+    return plain.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
 
 
 @dataclass
@@ -150,7 +178,7 @@ class SlackGuard:
         mode = self.config.mode_for(m.channel)
         if mode is Mode.OFF:
             return GuardResult("ignored", "channel off")
-        findings = scan(m.text)
+        findings = scan(slack_plain_text(m.text))
         if not findings:
             return GuardResult("clean")
         if not self._first_time(m, findings, event_id):
