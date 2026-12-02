@@ -4,7 +4,7 @@ fake client.
 Two tokens are involved:
 - the bot token posts the masked repost, the private note and admin alerts;
 - a workspace owner/admin USER token deletes the original, because a bot token can only
-  delete the bot's own messages (see docs/SLACK.md).
+  delete the bot's own messages (see docs/connectors/slack.md).
 """
 
 from __future__ import annotations

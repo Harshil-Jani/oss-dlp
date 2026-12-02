@@ -1,102 +1,176 @@
 # OSS-DLP
 
-OSS-DLP finds secrets and Indian ID numbers that people paste into work tools, removes them,
-and keeps proof that it did. It runs on your own server. Your data never leaves it.
+**Keep secrets out of Slack.**
 
-Status: private, v0 in progress. Slack is the first tool. See [Status](#status).
+Your AI agent can read every secret your team ever pasted into Slack. OSS-DLP removes new ones
+right after they are posted. Free, open source, and it runs on your own server.
+
+> **Early release (v0).** Slack is the first connector. It passes automated tests against a simulated Slack, but has not yet run on a real Slack workspace. Please [open an issue](https://github.com/Harshil-Jani/oss-dlp/issues) if something breaks.
+
+## What it does
+
+1. Watches the Slack channels you invite it to, including edits and thread replies.
+2. Finds API keys, private keys, database passwords and Indian ID numbers (Aadhaar, PAN, card numbers).
+3. Deletes the message, posts a masked notice, tells the poster how to fix it, and logs it.
+
+## Why now
+
+AI assistants and agents now get read access to Slack, tickets and docs. Whatever they can read,
+they can repeat.
+
+- An API key pasted into a channel two years ago is still sitting there.
+- A customer's Aadhaar number in a support thread is still sitting there.
+- Anyone, or any agent, with read access is one question away from finding them.
+
+OSS-DLP stops new ones from piling up. It does not clean out old messages (see [Limits](#limits)).
 
 ## How it works
 
 ```
-message posted in Slack
-   -> the scanner finds an AWS key / Aadhaar / PAN / card number
-   -> the Slack connector deletes the message and reposts a masked copy
-   -> the store locks the original in an encrypted vault and writes the audit log
-   -> the poster gets a private note: rotate this key now
+Someone posts in a channel the bot is in
+        |
+        v
+OSS-DLP scans the text on your server
+        |
+        +-- sure it is a secret or ID? (high confidence)
+        |        1. Locks the original in an encrypted vault
+        |        2. Deletes the message
+        |        3. Posts a notice in its place, with the value masked
+        |        4. Privately tells the poster what to rotate or revoke
+        |        5. Writes an audit row you can verify later
+        |
+        +-- not sure? (low confidence)
+                 Posts an alert to your admin channel. Nothing is deleted.
 ```
 
-## The three layers
+The notice in the channel looks like this:
 
-| Layer | Where | What it does |
-|---|---|---|
-| Scanner | `ossdlp/scanner/` | Finds secrets and IDs in text, checks the math behind each number, scores confidence. Plain library, no network. |
-| Connectors | `ossdlp/connectors/<tool>/` | One guard per tool. Listens for messages, asks the scanner, takes the action the tool allows (Slack: delete + masked repost). |
-| Store | `ossdlp/store/` | `vault.py` holds removed originals encrypted, auto-expires them, unlocks only with a logged reason. `audit.py` keeps the hash-chained audit log (never the raw value). |
+```text
+@asha's message was removed: it contained an AWS key `AKIA****WXYZ`.
+```
 
-Later: a **registry** of connectors that anyone can write against the connector interface.
+The rest of the message is not reposted.
 
-## Defaults
+## Quickstart (free Slack workspace)
 
-- Auto-delete is on for high-confidence finds (known key formats, checksum-valid IDs).
-- Low-confidence finds (a bare 12-digit number with no context) only alert the admin.
-- Originals in the vault expire after 7 days. Every unlock is logged.
-- Restoring a removed message sends the original privately (DM) to its author, never a
-  public repost.
+About 15 minutes. You need uv, Docker and a Slack workspace
+where you are an owner or admin. If you create a free workspace for testing, you are its owner.
 
-## Quick start
+### 1. Create the Slack app
+
+1. Open https://api.slack.com/apps and choose **Create New App > From a manifest**.
+2. Pick your workspace.
+3. Paste [`ossdlp/connectors/slack/manifest.yaml`](ossdlp/connectors/slack/manifest.yaml) and create the app.
+
+### 2. Get the three tokens
+
+1. **Basic Information > App-Level Tokens > Generate Token and Scopes.** Add `connections:write`. Copy the `xapp-...` token.
+2. **OAuth & Permissions > Install to Workspace.** A workspace owner or admin must click Install.
+3. On the same page, copy the **Bot User OAuth Token** (`xoxb-...`) and the **User OAuth Token** (`xoxp-...`).
+
+Treat all three like passwords.
+
+### 3. Configure
 
 ```bash
-uv sync
-uv run ossdlp scan "my key is AKIA... and aadhaar 2345 6789 0124"
-uv run pytest
+git clone https://github.com/Harshil-Jani/oss-dlp.git
+cd oss-dlp
+cp .env.example .env
+uv run ossdlp keygen >> .env
+cp ossdlp.example.yaml ossdlp.yaml
 ```
 
-Run the Slack connector: see [docs/SETUP.md](docs/SETUP.md). Detection rules:
-[docs/DETECTION.md](docs/DETECTION.md). What Slack's API allows: [docs/SLACK.md](docs/SLACK.md).
+Then:
 
-| Command | What it does |
+1. In `.env`, paste the tokens: `xapp-...` into `SLACK_APP_TOKEN`, `xoxb-...` into `SLACK_BOT_TOKEN`, `xoxp-...` into `SLACK_ADMIN_USER_TOKEN`.
+2. In `.env`, delete the empty `OSSDLP_VAULT_KEY=` and `OSSDLP_HMAC_KEY=` lines, so only the generated ones stay.
+3. Back up `OSSDLP_VAULT_KEY`. Without it, the vault cannot be read.
+4. In `ossdlp.yaml`, set `admin_channel` to your admin channel's ID.
+
+The `keygen` step needs [uv](https://docs.astral.sh/uv/).
+
+### 4. Run
+
+```bash
+docker compose -f deploy/docker-compose.yml up -d --build
+docker compose -f deploy/docker-compose.yml logs -f
+```
+
+The log should show `starting Socket Mode`. Socket Mode means no public URL and no open ports.
+
+### 5. Invite and test
+
+1. In each channel to guard, and in the admin channel, run `/invite @OSS-DLP`.
+2. Make sure the admin who installed the app is also a member of those channels.
+3. Post a test key: `AKIA` followed by 16 characters from `A-Z` and `2-7`.
+4. The message disappears, a masked notice takes its place, and you get a private note.
+
+Full setup, settings and troubleshooting: [docs/connectors/slack.md](docs/connectors/slack.md).
+
+## What it catches
+
+| Kind | Examples |
 |---|---|
-| `ossdlp scan "<text>"` | print findings, masked (`-` reads stdin, `--json` for JSON) |
-| `ossdlp audit export [--out F]` | audit log as CSV |
-| `ossdlp audit verify` | check the audit hash chain |
-| `ossdlp vault purge` | delete expired originals (also runs hourly inside the connector) |
-| `ossdlp vault unlock ID --actor A --reason R` | read one original (audited) |
-| `ossdlp slack-restore ID --actor A --reason R` | DM a removed original to its author (audited) |
-| `ossdlp keygen` | print fresh `OSSDLP_VAULT_KEY` and `OSSDLP_HMAC_KEY` |
-| `ossdlp slack` | run the Slack connector (Socket Mode) |
+| Cloud and code keys | AWS access keys and secret keys, GitHub tokens, Stripe live keys, Slack tokens |
+| Credentials | Private keys (PEM), database URLs with a password, JWTs |
+| Indian IDs | Aadhaar (checked with Verhoeff), PAN, card numbers (checked with Luhn) |
 
-## Layout
+A number that fails its checksum is ignored. A bare 12-digit or card-length number with no
+grouping and no context word ("aadhaar", "card", ...) only alerts the admin. Full rules:
+[docs/DETECTION.md](docs/DETECTION.md).
 
-```
-ossdlp/scanner/            discovery layer (Python package, no network)
-ossdlp/connectors/slack/   Slack guard (Socket Mode, no public URL needed)
-ossdlp/store/              vault + audit log (SQLite)
-ossdlp/cli.py              ossdlp command
-deploy/                    Dockerfile + docker compose
-docs/                      setup, detection rules, Slack notes
-tests/
-```
+## Connectors
 
-## Status
+| Tool | Status | What it does on a match | Action type |
+|---|---|---|---|
+| Slack | Live | Deletes the message, posts a masked notice | `delete_repost` |
+| Chrome extension | Planned | Stops the send in the browser before it happens | `block_pre_send` |
+| Zendesk | Planned | Masks the text inside the ticket comment | `redact_in_place` |
+| Jira | Planned | Edits the comment to mask the value | `redact_in_place` |
+| Gmail | Planned | Labels or quarantines the email (Gmail cannot edit a delivered email) | `quarantine` |
 
-**Works and is tested (pytest, against a fake Slack client):**
+Every connector doc follows [docs/connectors/TEMPLATE.md](docs/connectors/TEMPLATE.md).
 
-- Scanner: AWS access key id and secret key (with context), GitHub, Stripe live, Slack
-  tokens, PEM private keys, DB URLs with an inline password, JWT; Aadhaar (Verhoeff), PAN
-  (holder-type letter), card numbers (Luhn) with high/low confidence and masking. False
-  positive tests cover order ids, phone numbers, timestamps and checksum-failing numbers.
-- Store: AES-256-GCM vault with 7-day expiry, purge, unlock with actor + reason (audited);
-  append-only hash-chained audit log with a per-row `schema_version`, HMAC fingerprints,
-  `verify`, CSV export. Raw values never reach the audit table (tested against the DB file
-  bytes).
-- Slack guard: delete with the admin user token + masked repost (same thread for replies)
-  + private note + admin notice; edits; low confidence and `alert` channels alert only;
-  `off` channels ignored; bot and own messages ignored; a failed delete is never announced
-  as a removal. Event dedupe is stored in the database, so a restart or a Slack retry does
-  not act twice.
-- Restore by DM to the author, CLI, Dockerfile and compose file.
+## Limits
 
-**Not verified yet:**
+1. **It acts after posting.** People in the channel can see the message for a moment before it goes. It cannot block a message before it is sent in Slack.
+2. **It needs an owner or admin token.** Only owners and admins can delete other people's messages in Slack, so the app must be installed by one.
+3. **New messages only.** It does not scan or clean messages posted before it was running.
+4. **Channels only, text only.** No DMs or group DMs. No files, attachments or canvases.
+5. **Not yet run on a real Slack workspace,** on any plan, including Enterprise Grid.
 
-- Nothing has run against a real Slack workspace. The Bolt wiring (`connectors/slack/app.py`)
-  is untested; the event shapes in the tests are written from Slack's docs.
-- Admin delete across plans and settings: Slack's help says owners/admins can delete
-  members' messages on all subscriptions, in conversations "that they're part of".
-  Behaviour per plan, the owner deletion-restriction setting and Enterprise Grid are
-  untested. See [docs/SLACK.md](docs/SLACK.md).
-- The Docker image has not been built yet (the compose file validates with
-  `docker compose config`).
-- Detection accuracy has not been benchmarked; there are no precision or recall numbers.
+## Day to day
 
-**Not in v0:** DMs and group DMs, files and attachments, other tools, admin UI, GSTIN /
-UPI / IFSC / bank accounts.
+| Task | Command |
+|---|---|
+| Scan some text | `ossdlp scan "text"` |
+| Export the audit log | `ossdlp audit export --out audit.csv` |
+| Check the audit log was not changed | `ossdlp audit verify` |
+| Read one removed message (logged) | `ossdlp vault unlock <vault id> --actor you@example.com --reason "ticket 123"` |
+| Send a removed message back to its author by DM | `ossdlp slack-restore <vault id> --actor you@example.com --reason "false alarm"` |
+
+With Docker, put `docker compose -f deploy/docker-compose.yml exec slack` in front of each one, and drop `--out audit.csv` (the container is read-only, so the log prints to the screen).
+
+## Get it deployed for your team
+
+Don't want to run it yourself? The maintainer can set it up on your server, connect your tools
+and keep it running, as paid work.
+
+1. Open an issue titled **Deploy for my team**: [new issue](https://github.com/Harshil-Jani/oss-dlp/issues/new?title=Deploy%20for%20my%20team).
+2. Or reach out through the [GitHub Sponsors page](https://github.com/sponsors/Harshil-Jani).
+
+The code stays the same free code. You pay for the setup and upkeep.
+
+## Sponsors
+
+OSS-DLP is free. If it saves you a leaked key, help keep it going:
+
+- [GitHub Sponsors](https://github.com/sponsors/Harshil-Jani)
+- [Buy Me a Coffee](https://buymeacoffee.com/harshiljani)
+
+## Licence
+
+[AGPL-3.0](LICENSE). Use it, change it and self-host it for free. If you change it and offer it
+to others over a network, share your changes under the same licence.
+
+Third-party notices: [NOTICE](NOTICE).

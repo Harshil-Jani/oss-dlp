@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OSS-DLP: keep secrets out of Slack</title>
+<meta name="description" content="Free, open-source, self-hosted guard that removes API keys, database passwords and Indian ID numbers from Slack right after they are posted.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,300;0,400;0,500;0,700;0,900;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #1f2933;
+    --muted: #52606d;
+    --line: #d9dee3;
+    --bg: #ffffff;
+    --soft: #f5f7f8;
+    --accent: #1f2933;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    font-family: 'Roboto', sans-serif;
+    font-size: 17px;
+    line-height: 1.6;
+    color: var(--ink);
+    background: var(--bg);
+  }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 0 20px; }
+  header.top {
+    border-bottom: 1px solid var(--line);
+  }
+  header.top .wrap {
+    display: flex; align-items: center; justify-content: space-between;
+    height: 60px;
+  }
+  .logo { font-weight: 900; font-size: 18px; letter-spacing: 0.2px; color: var(--ink); text-decoration: none; }
+  nav a { color: var(--muted); text-decoration: none; margin-left: 20px; font-size: 15px; }
+  nav a:hover { color: var(--ink); }
+  section { padding: 56px 0; border-bottom: 1px solid var(--line); }
+  section:last-of-type { border-bottom: 0; }
+  h1 { font-size: 44px; line-height: 1.15; font-weight: 900; margin: 0 0 16px; }
+  h2 { font-size: 28px; line-height: 1.25; font-weight: 700; margin: 0 0 12px; }
+  h3 { font-size: 18px; font-weight: 700; margin: 0 0 4px; }
+  p { margin: 0 0 14px; }
+  .lead { font-size: 20px; color: var(--muted); max-width: 640px; }
+  .lead strong { color: var(--ink); font-weight: 500; }
+  .btns { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+  .btn {
+    display: inline-block; padding: 12px 20px; border-radius: 6px;
+    font-weight: 500; font-size: 16px; text-decoration: none;
+    border: 1px solid var(--ink);
+  }
+  .btn.primary { background: var(--ink); color: #fff; }
+  .btn.secondary { background: #fff; color: var(--ink); }
+  .btn:hover { opacity: 0.85; }
+  .note { font-size: 15px; color: var(--muted); }
+  ul.plain { padding-left: 20px; margin: 0 0 14px; }
+  ul.plain li { margin-bottom: 6px; }
+  ol.steps { list-style: none; counter-reset: s; padding: 0; margin: 24px 0 0; display: grid; gap: 16px; grid-template-columns: repeat(2, 1fr); }
+  ol.steps li { counter-increment: s; border: 1px solid var(--line); border-radius: 8px; padding: 18px; background: var(--bg); }
+  ol.steps li::before { content: counter(s); display: inline-block; width: 28px; height: 28px; line-height: 28px; text-align: center; border-radius: 50%; background: var(--ink); color: #fff; font-weight: 700; font-size: 14px; margin-bottom: 10px; }
+  ol.steps p { margin: 0; color: var(--muted); font-size: 16px; }
+  .sample {
+    margin-top: 24px; border: 1px solid var(--line); border-left: 4px solid var(--ink);
+    border-radius: 6px; padding: 14px 16px; background: var(--soft); font-size: 15px;
+  }
+  .sample .who { font-weight: 700; }
+  code, pre { font-family: 'Roboto', sans-serif; font-size: 15px; }
+  code { background: var(--soft); padding: 1px 5px; border-radius: 4px; }
+  pre {
+    background: var(--soft); border: 1px solid var(--line); border-radius: 6px;
+    padding: 14px 16px; overflow-x: auto; margin: 0; white-space: pre;
+  }
+  .codebox pre { padding-right: 76px;
+  }
+  .codebox { position: relative; margin: 16px 0; }
+  .copy {
+    position: absolute; top: 8px; right: 8px; font-family: 'Roboto', sans-serif;
+    font-size: 13px; font-weight: 500; padding: 4px 10px; border: 1px solid var(--line);
+    background: #fff; color: var(--ink); border-radius: 4px; cursor: pointer;
+  }
+  table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 16px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-weight: 500; color: var(--muted); font-size: 14px; }
+  .tag { display: inline-block; font-size: 13px; font-weight: 500; padding: 2px 8px; border-radius: 4px; border: 1px solid var(--line); color: var(--muted); }
+  .tag.live { background: var(--ink); border-color: var(--ink); color: #fff; }
+  footer { padding: 32px 0 48px; color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); }
+  footer a { color: var(--muted); }
+  a { color: var(--ink); }
+  @media (max-width: 640px) {
+    body { font-size: 16px; }
+    h1 { font-size: 32px; }
+    h2 { font-size: 24px; }
+    .lead { font-size: 18px; }
+    section { padding: 40px 0; }
+    nav a.hide-sm { display: none; }
+    ol.steps { grid-template-columns: 1fr; }
+    th, td { padding: 10px 6px; font-size: 15px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="#">OSS-DLP</a>
+    <nav>
+      <a class="hide-sm" href="#how">How it works</a>
+      <a class="hide-sm" href="#self-host">Self-host</a>
+      <a href="https://github.com/Harshil-Jani/oss-dlp">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+<section>
+  <div class="wrap">
+    <h1>Keep secrets out of Slack</h1>
+    <p class="lead"><strong>Your AI agent can read every secret your team ever pasted into Slack.</strong> OSS-DLP removes new ones right after they are posted. Free, open source, runs on your server.</p>
+    <div class="btns">
+      <a class="btn primary" href="https://github.com/Harshil-Jani/oss-dlp#quickstart-free-slack-workspace">Set it up on GitHub</a>
+      <a class="btn secondary" href="#deployed">Get it deployed for you</a>
+    </div>
+  </div>
+</section>
+
+<section id="why">
+  <div class="wrap">
+    <h2>AI agents read everything</h2>
+    <p>AI assistants and agents now get read access to Slack, tickets and docs. Whatever they can read, they can repeat.</p>
+    <ul class="plain">
+      <li>An API key pasted into a channel two years ago is still there.</li>
+      <li>A customer's Aadhaar number in a support thread is still there.</li>
+      <li>Anyone, or any agent, with read access is one question away from finding them.</li>
+    </ul>
+    <p>OSS-DLP stops new ones from piling up. It does not clean out old messages.</p>
+  </div>
+</section>
+
+<section id="how">
+  <div class="wrap">
+    <h2>How it works</h2>
+    <ol class="steps">
+      <li><h3>Someone pastes a secret</h3><p>An API key, a database password, or an Aadhaar, PAN or card number, in a channel the bot is in. Edits and thread replies count.</p></li>
+      <li><h3>OSS-DLP spots it</h3><p>It scans the text on your server and checks the math behind each ID number.</p></li>
+      <li><h3>The message is removed</h3><p>It is deleted and replaced by a notice with the value masked.</p></li>
+      <li><h3>The poster is told what to fix</h3><p>A private note says what to rotate. The original is locked in an encrypted vault (7 days by default), and the removal is logged.</p></li>
+    </ol>
+    <div class="sample">
+      <span class="who">OSS-DLP</span><br>
+      @asha's message was removed: it contained an AWS key <code>AKIA****WXYZ</code>.
+    </div>
+    <p class="note" style="margin-top:14px">Not sure it is a real secret? It alerts your admin channel instead of deleting.</p>
+  </div>
+</section>
+
+<section id="connectors">
+  <div class="wrap">
+    <h2>Connectors</h2>
+    <p>Slack is the first, as an early release: tested against a simulated Slack, not yet on a real workspace. More are planned.</p>
+    <table>
+      <thead><tr><th>Tool</th><th>Status</th><th>On a match</th></tr></thead>
+      <tbody>
+        <tr><td>Slack</td><td><span class="tag live">Live</span></td><td>Deletes the message, posts a masked notice</td></tr>
+        <tr><td>Chrome extension</td><td><span class="tag">Planned</span></td><td>Stops the send before it happens</td></tr>
+        <tr><td>Zendesk</td><td><span class="tag">Planned</span></td><td>Masks the text inside the ticket</td></tr>
+        <tr><td>Jira</td><td><span class="tag">Planned</span></td><td>Edits the comment to mask the value</td></tr>
+        <tr><td>Gmail</td><td><span class="tag">Planned</span></td><td>Labels or quarantines the email</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="self-host">
+  <div class="wrap">
+    <h2>Self-host in one command</h2>
+    <p>After about 15 minutes of setup (Slack app, tokens, keys), one command runs it:</p>
+    <div class="codebox">
+      <button class="copy" type="button" data-copy="docker compose -f deploy/docker-compose.yml up -d --build">Copy</button>
+      <pre>docker compose -f deploy/docker-compose.yml up -d --build</pre>
+    </div>
+    <p>No public URL and no open ports: it connects out to Slack. Scanning, the vault and the audit log stay on your server.</p>
+    <div class="btns">
+      <a class="btn secondary" href="https://github.com/Harshil-Jani/oss-dlp#quickstart-free-slack-workspace">Read the quickstart</a>
+    </div>
+    <p class="note" style="margin-top:20px">Limits: it acts after the message is posted, so people may see it for a moment. It needs a Slack owner or admin to install it. It covers channel text only, not DMs or files.</p>
+  </div>
+</section>
+
+<section id="deployed">
+  <div class="wrap">
+    <h2>Get it deployed for you</h2>
+    <p>Don't want to run it yourself? The maintainer can set it up on your server, connect your tools and keep it running, as paid work. The code stays the same free code.</p>
+    <div class="btns">
+      <a class="btn primary" href="https://github.com/Harshil-Jani/oss-dlp/issues/new?title=Deploy%20for%20my%20team">Open a "Deploy for my team" issue</a>
+    </div>
+  </div>
+</section>
+
+<section id="sponsor">
+  <div class="wrap">
+    <h2>Sponsor the project</h2>
+    <p>OSS-DLP is free under AGPL-3.0. If it saves you a leaked key, help keep it going.</p>
+    <div class="btns">
+      <a class="btn secondary" href="https://github.com/sponsors/Harshil-Jani">GitHub Sponsors</a>
+      <a class="btn secondary" href="https://buymeacoffee.com/harshiljani">Buy Me a Coffee</a>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <a href="https://github.com/Harshil-Jani/oss-dlp">github.com/Harshil-Jani/oss-dlp</a> &middot; AGPL-3.0
+  </div>
+</footer>
+
+<script>
+  document.querySelectorAll('.copy').forEach(function (b) {
+    b.addEventListener('click', function () {
+      navigator.clipboard.writeText(b.dataset.copy).then(function () {
+        b.textContent = 'Copied';
+        setTimeout(function () { b.textContent = 'Copy'; }, 1500);
+      });
+    });
+  });
+</script>
+</body>
+</html>

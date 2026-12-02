@@ -1,7 +1,7 @@
 # Setup: OSS-DLP for Slack
 
 Time: about 15 minutes. You need to be a **workspace owner or admin** (see
-[SLACK.md](SLACK.md) for why).
+[connectors/slack.md](connectors/slack.md) for why).
 
 ## 1. Create the Slack app from the manifest
 
@@ -44,7 +44,7 @@ In each channel to guard, and in the admin channel, run `/invite @OSS-DLP`.
 
 Also make sure the admin user who installed the app is a member of each guarded channel.
 Slack's help says owners and admins can delete members' messages in channels "that they're
-part of"; whether that applies to public channels is not stated (see SLACK.md).
+part of"; whether that applies to public channels is not stated (see connectors/slack.md).
 
 ## 5. Run
 
