@@ -2,7 +2,7 @@
 
 Originals are encrypted with AES-256-GCM (key from OSSDLP_VAULT_KEY), bound to their row
 id as associated data, and expire after ``expiry_days`` (7 by default). Reading one back
-needs an actor and a reason, and every attempt, allowed or not, writes an audit row.
+needs an actor and a reason, and every attempt, allowed or not, writes an access log row.
 """
 
 from __future__ import annotations
@@ -15,7 +15,8 @@ from datetime import datetime, timedelta
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-from .audit import AuditLog, utcnow
+from .access import AccessLog
+from .audit import utcnow
 from .db import connect, init_db
 
 DEFAULT_EXPIRY_DAYS = 7
@@ -44,14 +45,14 @@ class Vault:
         self,
         db_path: str,
         key: bytes,
-        audit: AuditLog,
+        access: AccessLog,
         expiry_days: int = DEFAULT_EXPIRY_DAYS,
     ):
         if expiry_days < 1:
             raise ValueError("expiry_days must be at least 1")
         self.db_path = db_path
         self._aead = AESGCM(key)
-        self.audit = audit
+        self.access = access
         self.expiry_days = expiry_days
         init_db(db_path)
 
@@ -105,16 +106,17 @@ class Vault:
             conn.execute("DELETE FROM vault WHERE id = ?", (entry_id,))
 
     def unlock(self, entry_id: str, actor: str, reason: str, *, tool: str = "cli") -> VaultEntry:
-        """Decrypt one entry. Needs an actor and a reason; always writes an audit row."""
+        """Decrypt one entry. Needs an actor and a reason; always writes an access log row."""
         actor, reason = (actor or "").strip(), (reason or "").strip()
 
         def deny(result: str) -> VaultError:
-            self.audit.record(
+            self.access.record(
                 tool=tool,
                 action="vault_unlock",
                 result=result,
-                user=actor or None,
-                detail=f"vault:{entry_id} reason:{reason}",
+                actor=actor or None,
+                target=f"vault:{entry_id}",
+                reason=reason or None,
             )
             return VaultError(f"unlock {result}")
 
@@ -127,14 +129,14 @@ class Vault:
         if datetime.fromisoformat(row["expires_at"]) <= utcnow():
             raise deny("expired")
         text = self._decrypt(entry_id, row["ciphertext"])
-        self.audit.record(
+        self.access.record(
             tool=tool,
             action="vault_unlock",
             result="ok",
-            workspace=row["workspace"],
-            channel=row["channel"],
-            user=actor,
-            detail=f"vault:{entry_id} reason:{reason}",
+            actor=actor,
+            target=f"vault:{entry_id}",
+            reason=reason,
+            detail=f"channel:{row['channel']} author:{row['user']}",
         )
         return VaultEntry(
             id=row["id"],
@@ -149,14 +151,18 @@ class Vault:
         )
 
     def purge_expired(self, *, now: datetime | None = None) -> int:
-        """Delete every expired entry. Returns how many were removed and audits the count."""
+        """Delete every expired entry. Returns how many were removed; logs the count."""
         cutoff = (now or utcnow()).isoformat()
         with connect(self.db_path) as conn:
             cur = conn.execute("DELETE FROM vault WHERE expires_at <= ?", (cutoff,))
             count = cur.rowcount
         if count:
-            self.audit.record(
-                tool="ossdlp", action="vault_purge", result="ok", detail=f"purged:{count}"
+            self.access.record(
+                tool="ossdlp",
+                action="vault_purge",
+                result="ok",
+                actor="system",
+                detail=f"purged:{count}",
             )
         return count
 

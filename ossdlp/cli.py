@@ -3,6 +3,8 @@
 ossdlp scan "<text>"            print findings (masked) for a piece of text; "-" reads stdin
 ossdlp audit export [--out F]   write the audit log as CSV (stdout by default)
 ossdlp audit verify             check the audit hash chain
+ossdlp access export [--out F]  write the access log (unlocks, restores, failed logins) as CSV
+ossdlp access verify            check the access log hash chain
 ossdlp vault purge              delete expired vault entries
 ossdlp vault unlock ID --actor A --reason R   decrypt one entry (logged)
 ossdlp keygen                   print fresh OSSDLP_VAULT_KEY, OSSDLP_HMAC_KEY and
@@ -73,6 +75,32 @@ def _cmd_audit_verify(args: argparse.Namespace) -> int:
         print(f"audit chain ok ({status.rows} rows)")
         return 0
     print(f"audit chain BROKEN at row {status.first_bad_id} ({status.rows} rows)")
+    return 1
+
+
+def _access(args: argparse.Namespace):
+    from ossdlp.store import AccessLog
+
+    return AccessLog(args.db or default_db_path())
+
+
+def _cmd_access_export(args: argparse.Namespace) -> int:
+    log = _access(args)
+    if args.out:
+        with open(args.out, "w", newline="") as fh:
+            n = log.export_csv(fh)
+        print(f"wrote {n} rows to {args.out}", file=sys.stderr)
+    else:
+        log.export_csv(sys.stdout)
+    return 0
+
+
+def _cmd_access_verify(args: argparse.Namespace) -> int:
+    status = _access(args).verify_chain()
+    if status.ok:
+        print(f"access log chain ok ({status.rows} rows)")
+        return 0
+    print(f"access log chain BROKEN at row {status.first_bad_id} ({status.rows} rows)")
     return 1
 
 
@@ -176,6 +204,14 @@ def build_parser() -> argparse.ArgumentParser:
     e.add_argument("--out", help="file to write (default stdout)")
     e.set_defaults(func=_cmd_audit_export)
     a.add_parser("verify", help="check the hash chain").set_defaults(func=_cmd_audit_verify)
+
+    ac = sub.add_parser("access", help="access log").add_subparsers(
+        dest="access_cmd", required=True
+    )
+    ae = ac.add_parser("export", help="write the access log as CSV")
+    ae.add_argument("--out", help="file to write (default stdout)")
+    ae.set_defaults(func=_cmd_access_export)
+    ac.add_parser("verify", help="check the hash chain").set_defaults(func=_cmd_access_verify)
 
     v = sub.add_parser("vault", help="vault").add_subparsers(dest="vault_cmd", required=True)
     v.add_parser("purge", help="delete expired entries").set_defaults(func=_cmd_vault_purge)

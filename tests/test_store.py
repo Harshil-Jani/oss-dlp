@@ -51,9 +51,10 @@ def test_vault_roundtrip_and_audited_unlock(store):
     entry = store.vault.unlock(vid, actor="U_ADMIN", reason="incident 42")
     assert entry.text == "key " + fx.AWS_KEY
     assert (entry.channel, entry.user) == ("C1", "U1")
-    [row] = store.audit.rows()
-    assert (row["action"], row["result"], row["user"]) == ("vault_unlock", "ok", "U_ADMIN")
-    assert "incident 42" in row["detail"]
+    [row] = store.access.rows()
+    assert (row["action"], row["result"], row["actor"]) == ("vault_unlock", "ok", "U_ADMIN")
+    assert row["reason"] == "incident 42" and row["target"] == f"vault:{vid}"
+    assert store.audit.rows() == []  # detections only in the audit log
 
 
 def test_vault_default_expiry_is_7_days(store):
@@ -70,7 +71,7 @@ def test_unlock_requires_actor_and_reason(store):
         store.vault.unlock(vid, actor="", reason="r")
     with pytest.raises(VaultError):
         store.vault.unlock(vid, actor="a", reason="  ")
-    results = [r["result"] for r in store.audit.rows()]
+    results = [r["result"] for r in store.access.rows()]
     assert results == ["denied_missing_actor_or_reason"] * 2
 
 
@@ -80,7 +81,7 @@ def test_unlock_unknown_and_expired(store):
     vid = store.vault.put("x", tool="t", now=utcnow() - timedelta(days=8))
     with pytest.raises(VaultError):
         store.vault.unlock(vid, "a", "r")
-    assert [r["result"] for r in store.audit.rows()] == ["not_found", "expired"]
+    assert [r["result"] for r in store.access.rows()] == ["not_found", "expired"]
 
 
 def test_purge_expired(store):
@@ -91,7 +92,8 @@ def test_purge_expired(store):
     with pytest.raises(VaultError):
         store.vault.unlock(old, "a", "r")
     assert store.vault.unlock(fresh, "a", "r").text == "fresh"
-    assert any(r["action"] == "vault_purge" for r in store.audit.rows())
+    purge = [r for r in store.access.rows() if r["action"] == "vault_purge"]
+    assert purge and purge[0]["actor"] == "system"
 
 
 def test_wrong_key_cannot_decrypt(store, db_path):
@@ -223,3 +225,33 @@ def test_future_version_rows_verify_with_their_own_hasher(store, db_path, monkey
     assert [r["schema_version"] for r in rows] == [1, 2]
     status = store.audit.verify_chain()
     assert status.ok and status.rows == 2
+
+
+# Access log -------------------------------------------------------------------
+
+
+def test_access_log_chain_append_only_and_tamper(store, db_path):
+    for i in range(3):
+        store.access.record(action="admin_login", result="failed", actor=f"10.0.0.{i}")
+    assert store.access.verify_chain().ok
+    with sqlite3.connect(db_path) as conn:
+        with pytest.raises(sqlite3.DatabaseError, match="append-only"):
+            conn.execute("DELETE FROM access_log")
+        conn.execute("DROP TRIGGER access_log_no_update")
+        conn.execute("UPDATE access_log SET actor='x' WHERE id=2")
+    assert store.access.verify_chain().first_bad_id == 2
+
+
+def test_access_and_audit_chains_are_independent(store):
+    store.audit.record(tool="slack", action="remove", result="ok")
+    store.access.record(action="vault_unlock", result="ok", actor="a", reason="r")
+    store.audit.record(tool="slack", action="alert", result="ok")
+    assert store.audit.verify_chain().rows == 2 and store.audit.verify_chain().ok
+    assert store.access.verify_chain().rows == 1 and store.access.verify_chain().ok
+
+
+def test_access_export_csv(store):
+    store.access.record(action="restore", result="ok", actor="me", reason="false positive")
+    buf = io.StringIO()
+    assert store.access.export_csv(buf) == 1
+    assert buf.getvalue().startswith("id,ts,tool,actor,action,result,target,reason")

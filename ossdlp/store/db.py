@@ -73,6 +73,38 @@ CREATE TABLE IF NOT EXISTS posted (
     PRIMARY KEY (tool, workspace, channel, ts)
 );
 
+-- Display names for ids (users, conversations, workspaces), display only. The audit
+-- table keeps the ids, which are stable and part of the hash chain.
+CREATE TABLE IF NOT EXISTS names (
+    id          TEXT PRIMARY KEY,
+    kind        TEXT NOT NULL,
+    name        TEXT NOT NULL,
+    fetched_at  TEXT NOT NULL
+);
+
+-- Access log: who touched originals or the dashboard, kept apart from detections.
+-- Failed logins, lockouts, vault unlocks, restores and purges. Own hash chain.
+CREATE TABLE IF NOT EXISTS access_log (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts              TEXT NOT NULL,
+    tool            TEXT NOT NULL,
+    actor           TEXT,
+    action          TEXT NOT NULL,
+    result          TEXT NOT NULL,
+    target          TEXT,
+    reason          TEXT,
+    detail          TEXT,
+    schema_version  INTEGER NOT NULL,
+    prev_hash       TEXT NOT NULL,
+    row_hash        TEXT NOT NULL
+);
+
+CREATE TRIGGER IF NOT EXISTS access_log_no_update BEFORE UPDATE ON access_log
+BEGIN SELECT RAISE(ABORT, 'access log is append-only'); END;
+
+CREATE TRIGGER IF NOT EXISTS access_log_no_delete BEFORE DELETE ON access_log
+BEGIN SELECT RAISE(ABORT, 'access log is append-only'); END;
+
 CREATE TRIGGER IF NOT EXISTS audit_no_update BEFORE UPDATE ON audit
 BEGIN SELECT RAISE(ABORT, 'audit log is append-only'); END;
 

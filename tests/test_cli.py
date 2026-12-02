@@ -51,7 +51,14 @@ def test_audit_and_vault_commands(monkeypatch, tmp_path, capsys):
     out_file = tmp_path / "audit.csv"
     assert main(["--db", db, "audit", "export", "--out", str(out_file)]) == 0
     text = out_file.read_text()
-    assert "vault_purge" in text and "vault_unlock" in text
+    assert "vault_purge" not in text and "vault_unlock" not in text  # detections only
+
+    access_file = tmp_path / "access.csv"
+    assert main(["--db", db, "access", "export", "--out", str(access_file)]) == 0
+    access = access_file.read_text()
+    assert "vault_purge" in access and "vault_unlock" in access and "test" in access
+    assert main(["--db", db, "access", "verify"]) == 0
+    assert "access log chain ok" in capsys.readouterr().out
 
     assert main(["--db", db, "audit", "verify"]) == 0
     assert "chain ok" in capsys.readouterr().out
