@@ -1,0 +1,98 @@
+# Admin dashboard
+
+`ossdlp serve` runs the admin API and the dashboard in one process, on
+**http://127.0.0.1:8787** by default. It reads the same SQLite store as the Slack connector,
+so both can run side by side.
+
+## Run it
+
+```bash
+# once: build the UI (needs Node 20.19+ or 22.12+)
+cd admin && npm ci && npm run build && cd ..
+
+# set a password (12+ characters). `ossdlp keygen` prints one.
+echo "OSSDLP_ADMIN_PASSWORD=..." >> .env
+
+set -a; source .env; set +a
+uv run ossdlp serve --config ossdlp.yaml
+```
+
+Open http://127.0.0.1:8787 and sign in with `OSSDLP_ADMIN_PASSWORD`.
+
+If `OSSDLP_ADMIN_PASSWORD` is not set, `serve` makes a random one for that run and prints it
+once to the terminal. It changes on every restart, so set it in `.env` for anything but a
+quick look.
+
+With Docker, `docker compose -f deploy/docker-compose.yml up -d --build` starts the Slack
+connector and the dashboard. The dashboard is published on the host's loopback only
+(`127.0.0.1:8787`).
+
+| Option | Default | What it does |
+|---|---|---|
+| `--host` | `127.0.0.1` | Bind address. Anything other than localhost prints a warning |
+| `--port` | `8787` | Port |
+| `--config` | `$OSSDLP_CONFIG` or `ossdlp.yaml` | Config shown on the Settings screen and used by restore |
+| `OSSDLP_ALLOWED_HOSTS` | empty | Extra host names to accept (comma separated), for a reverse proxy |
+
+## Screens
+
+| Screen | What it shows |
+|---|---|
+| Overview | Removed, alerts, vault entries, failed actions; findings per day (last 14 days); counts by type; latest findings; audit chain status |
+| Findings | Every removal and alert, masked. Filter by type, channel, user, action, date; search; export CSV |
+| Audit log | Every audit row (removals, alerts, unlocks, restores, purges, admin logins), chain status, export CSV |
+| Vault | Removed originals, metadata only. **Unlock** shows the original once, in the dialog, after you give a reason. **Restore** sends it to its author by DM from the bot after you give a reason |
+| Connectors | Slack: connected or not, workspace, bot and admin user ids, scopes from the manifest (missing ones in red when the installed app lacks them), events, and what the connector can and cannot do |
+| Settings | `ossdlp.yaml` as the connector sees it: channel mode, DMs, admin channel, vault expiry, restore, channel overrides. Read-only in this version |
+
+## Security
+
+- **Bound to localhost** by default. Requests with any other `Host` header are refused
+  (this also blocks DNS-rebinding tricks). To reach it from elsewhere, put it behind an HTTPS
+  reverse proxy and add the host name to `OSSDLP_ALLOWED_HOSTS`.
+- **One admin, one password.** Wrong passwords are written to the audit log. After 5 wrong
+  tries from one address in 15 minutes, login is refused for a while.
+- **Session cookie:** random id, httpOnly, `SameSite=Strict`, `Secure` when served over
+  HTTPS, 12 hours. Sessions live in memory, so restarting `serve` signs everyone out.
+- **CSRF:** every write needs the session's token in an `X-CSRF-Token` header (the UI reads
+  it from the `ossdlp_csrf` cookie).
+- **Vault:** lists never include ciphertext or plaintext. The original is returned only by
+  `POST /api/vault/{id}/unlock`, with `Cache-Control: no-store`, and only after a reason is
+  given. Every unlock and restore is in the audit log as `dashboard-admin` with the reason.
+- **Headers:** `Content-Security-Policy` (self only), `X-Frame-Options: DENY`,
+  `Referrer-Policy: no-referrer`, `Cache-Control: no-store` on the API.
+- **No telemetry.** The UI kit's telemetry ping is switched off and fonts are bundled, so the
+  dashboard makes no requests outside your server.
+
+## API
+
+All routes are under `/api` and need a session, except `POST /api/auth/login` and
+`/healthz`. Lists follow react-admin's simple REST style:
+
+```
+GET /api/findings?sort=["id","DESC"]&range=[0,24]&filter={"entity_type":"pan"}
+-> Content-Range: findings 0-24/319   X-Total-Count: 319
+```
+
+| Method and path | What it does |
+|---|---|
+| `POST /api/auth/login` `{password}` | Start a session |
+| `POST /api/auth/logout` | End it |
+| `GET /api/auth/me` | Who is signed in |
+| `GET /api/findings`, `GET /api/findings/{id}` | Removals and alerts. Filters: `entity_type`, `channel`, `user`, `action`, `result`, `date_gte`, `date_lte`, `q` |
+| `GET /api/audit`, `GET /api/audit/{id}` | All audit rows, same filters |
+| `GET /api/audit/verify` | `{ok, rows, first_bad_id}` |
+| `GET /api/audit/export.csv?filter=...` | Streamed CSV, same filters |
+| `GET /api/vault`, `GET /api/vault/{id}` | Metadata: id, created, expires, channel, user, entity types |
+| `POST /api/vault/{id}/unlock` `{reason}` | The original text, once. Audited |
+| `POST /api/vault/{id}/restore` `{reason}` | DM the original to its author. Audited |
+| `GET /api/connectors`, `GET /api/connectors/slack` | Connection status, ids, scopes, events, capabilities |
+| `GET /api/config` | Current `ossdlp.yaml`, read-only |
+| `GET /api/stats` | Numbers for the Overview screen |
+
+## Not in this version
+
+- Editing settings from the dashboard (edit `ossdlp.yaml` and restart the connector).
+- More than one admin, roles, SSO.
+- Dismiss or mark a finding as a false positive.
+- The Docker image with the dashboard has not been built and tested yet.

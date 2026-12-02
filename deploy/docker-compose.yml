@@ -20,5 +20,25 @@ services:
     security_opt:
       - no-new-privileges:true
 
+  # Admin dashboard + API. Published on the host's loopback only: open
+  # http://127.0.0.1:8787. Needs OSSDLP_ADMIN_PASSWORD in .env.
+  admin:
+    image: oss-dlp:local
+    depends_on:
+      - slack
+    command: ["serve", "--host", "0.0.0.0", "--port", "8787"]
+    env_file: ../.env
+    ports:
+      - "127.0.0.1:8787:8787"
+    volumes:
+      - ossdlp-data:/data
+      - ../ossdlp.yaml:/config/ossdlp.yaml:ro
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+
 volumes:
   ossdlp-data:

@@ -8,3 +8,6 @@ data
 .ruff_cache
 tests
 docs
+admin/node_modules
+admin/dist
+.run

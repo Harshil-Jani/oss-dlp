@@ -1,3 +1,11 @@
+# Admin UI: built once here, served as static files by `ossdlp serve`. No Node at runtime.
+FROM node:22-slim AS admin
+WORKDIR /admin
+COPY admin/package.json admin/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY admin/ ./
+RUN npm run build
+
 FROM python:3.12-slim
 
 COPY --from=ghcr.io/astral-sh/uv:0.10 /uv /usr/local/bin/uv
@@ -12,6 +20,7 @@ COPY pyproject.toml uv.lock README.md NOTICE ./
 RUN uv sync --frozen --no-dev --no-install-project
 
 COPY ossdlp ./ossdlp
+COPY --from=admin /admin/dist ./admin/dist
 RUN uv sync --frozen --no-dev
 
 RUN useradd --system --uid 10001 --no-create-home ossdlp \

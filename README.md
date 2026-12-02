@@ -146,8 +146,13 @@ Every connector doc follows [docs/connectors/TEMPLATE.md](docs/connectors/TEMPLA
 
 ## Day to day
 
+**Admin dashboard:** `ossdlp serve`, then open http://127.0.0.1:8787. Overview, findings, audit
+log, vault (unlock and restore with a reason), connectors and settings. See
+[docs/ADMIN.md](docs/ADMIN.md).
+
 | Task | Command |
 |---|---|
+| Admin dashboard | `ossdlp serve` (needs `OSSDLP_ADMIN_PASSWORD`, build the UI once: `cd admin && npm ci && npm run build`) |
 | Scan some text | `ossdlp scan "text"` |
 | Export the audit log | `ossdlp audit export --out audit.csv` |
 | Check the audit log was not changed | `ossdlp audit verify` |
