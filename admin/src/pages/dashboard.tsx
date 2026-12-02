@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import { LinkBase } from "ra-core"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { ActionBadge, ChainStatus, EntityBadge, Mono, PageHeader } from "@/components/common"
+import { ActionBadge, ChainStatus, EntityBadge, Mono, PageHeader, Where, Who } from "@/components/common"
 import { apiGet, entityLabel, errorMessage, formatTs } from "@/lib/api"
 
 type Stats = {
@@ -12,7 +12,9 @@ type Stats = {
     id: number
     ts: string
     channel: string
+    channel_name?: string | null
     user: string
+    user_name?: string | null
     entity_type: string
     action: string
     result: string
@@ -165,8 +167,8 @@ export const Dashboard = () => {
                     <td className="py-2.5"><EntityBadge type={r.entity_type} /></td>
                     <td className="py-2.5"><Mono>{r.masked_snippet}</Mono></td>
                     <td className="py-2.5"><ActionBadge action={r.action} /></td>
-                    <td className="py-2.5 font-mono text-xs">{r.channel}</td>
-                    <td className="py-2.5 font-mono text-xs">{r.user}</td>
+                    <td className="py-2.5"><Where r={r} /></td>
+                    <td className="py-2.5"><Who r={r} /></td>
                   </tr>
                 ))}
               </tbody>

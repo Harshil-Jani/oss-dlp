@@ -1,7 +1,7 @@
 import { useGetList } from "ra-core"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Mono, PageHeader } from "@/components/common"
+import { Named, PageHeader } from "@/components/common"
 
 type Connector = {
   id: string
@@ -9,6 +9,8 @@ type Connector = {
   connected: boolean
   bot_user_id?: string
   admin_user_id?: string
+  bot_user_name?: string | null
+  admin_user_name?: string | null
   team?: string
   team_id?: string
   errors: string[]
@@ -90,8 +92,8 @@ const ConnectorCard = ({ c }: { c: Connector }) => (
       <Row label="Not covered">
         <ul className="list-disc space-y-0.5 pl-4 text-muted-foreground">{c.capabilities.not_covered.map((w) => <li key={w}>{w}</li>)}</ul>
       </Row>
-      <Row label="Bot user">{c.bot_user_id ? <Mono>{c.bot_user_id}</Mono> : "unknown"}</Row>
-      <Row label="Admin user">{c.admin_user_id ? <Mono>{c.admin_user_id}</Mono> : "unknown"}</Row>
+      <Row label="Bot user">{c.bot_user_id ? <Named id={c.bot_user_id} name={c.bot_user_name} /> : "unknown"}</Row>
+      <Row label="Admin user">{c.admin_user_id ? <Named id={c.admin_user_id} name={c.admin_user_name} /> : "unknown"}</Row>
       <Row label="Bot scopes"><Scopes wanted={c.manifest_scopes.bot} granted={c.granted_scopes.bot} /></Row>
       <Row label="Admin user scopes"><Scopes wanted={c.manifest_scopes.user} granted={c.granted_scopes.user} /></Row>
       <Row label="Events">

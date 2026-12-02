@@ -69,15 +69,57 @@ export const Mono = ({ children, className }: { children: ReactNode; className?:
   </code>
 )
 
-export const ChainStatus = ({ ok, rows, firstBad }: { ok: boolean; rows: number; firstBad?: number | null }) =>
+export const ChainStatus = ({
+  ok,
+  rows,
+  firstBad,
+  label = "Audit chain",
+}: {
+  ok: boolean
+  rows: number
+  firstBad?: number | null
+  label?: string
+}) =>
   ok ? (
-    <span className="inline-flex items-center gap-2 text-sm">
+    <span
+      className="inline-flex items-center gap-2 text-sm"
+      title={`Every row's hash matches the row before it (${rows} rows checked).`}
+    >
       <span className="size-2 rounded-full bg-emerald-600" />
-      Audit chain verified ({rows} rows)
+      {label} verified
     </span>
   ) : (
     <span className="inline-flex items-center gap-2 text-sm font-medium text-red-700">
       <span className="size-2 rounded-full bg-red-600" />
-      Audit chain broken at row {firstBad}
+      {label} broken at row {firstBad}
     </span>
   )
+
+/** A name with its Slack id in a tooltip; the id itself when the name is unknown. */
+export const Named = ({ id, name }: { id?: string | null; name?: string | null }) => {
+  if (!id) return null
+  if (id === "dashboard-admin") return <span>Dashboard admin</span>
+  return name ? (
+    <span title={id} className="cursor-default">
+      {name}
+    </span>
+  ) : (
+    <span title="Name not available, showing the Slack id" className="font-mono text-xs">
+      {id}
+    </span>
+  )
+}
+
+type NamedRow = {
+  user?: string | null
+  user_name?: string | null
+  channel?: string | null
+  channel_name?: string | null
+}
+const str = (v: unknown) => (typeof v === "string" ? v : null)
+export const Who = ({ r }: { r: NamedRow | Record<string, unknown> }) => (
+  <Named id={str(r.user)} name={str(r.user_name)} />
+)
+export const Where = ({ r }: { r: NamedRow | Record<string, unknown> }) => (
+  <Named id={str(r.channel)} name={str(r.channel_name)} />
+)

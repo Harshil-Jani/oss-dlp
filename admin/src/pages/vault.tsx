@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dialog"
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
-import { EntityBadge, Mono, PageHeader } from "@/components/common"
+import { EntityBadge, Mono, PageHeader, Where, Who } from "@/components/common"
 import { apiPost, errorMessage, formatTs } from "@/lib/api"
 
 type Mode = "unlock" | "restore"
@@ -72,8 +72,8 @@ const ReasonDialog = ({
           <DialogTitle>{mode === "unlock" ? "Unlock original" : "Restore to author"}</DialogTitle>
           <DialogDescription>
             {mode === "unlock"
-              ? "Shows the removed message once, here only. The unlock and your reason are written to the audit log."
-              : `Sends the original privately to its author${user ? ` (${user})` : ""} by DM from the bot. It is never reposted in the channel. Your reason is written to the audit log.`}
+              ? "Shows the removed message once, here only. The unlock and your reason are written to the access log."
+              : `Sends the original privately to its author${user ? ` (${user})` : ""} by DM from the bot. It is never reposted in the channel. Your reason is written to the access log.`}
           </DialogDescription>
         </DialogHeader>
         {text === null ? (
@@ -116,7 +116,7 @@ const ReasonDialog = ({
 }
 
 const RowActions = () => {
-  const record = useRecordContext<{ id: string; user?: string }>()
+  const record = useRecordContext<{ id: string; user?: string; user_name?: string }>()
   const [mode, setMode] = useState<Mode | null>(null)
   if (!record) return null
   return (
@@ -131,7 +131,7 @@ const RowActions = () => {
         <ReasonDialog
           mode={mode}
           id={String(record.id)}
-          user={record.user}
+          user={record.user_name ?? record.user}
           open
           onOpenChange={(o) => !o && setMode(null)}
         />
@@ -144,7 +144,7 @@ export const VaultList = () => (
   <div className="mx-auto w-full max-w-7xl">
     <PageHeader
       title="Vault"
-      description="Removed originals, encrypted with AES-256-GCM. Only metadata is listed here. Unlocking or restoring needs a reason and is audited. Entries are purged automatically when they expire."
+      description="Removed originals, encrypted with AES-256-GCM. Only metadata is listed here. Unlocking or restoring needs a reason and is recorded in the Access log. Entries are purged automatically when they expire."
     />
     <List resource="vault" title={false} disableBreadcrumb actions={false} sort={{ field: "created_at", order: "DESC" }} perPage={25}>
       <DataTable rowClick={false} bulkActionButtons={false}>
@@ -152,8 +152,8 @@ export const VaultList = () => (
         <DataTable.Col source="entity_types" label="Contained" disableSort render={(r) => (
           <div className="flex flex-wrap gap-1">{(r.entity_types as string[]).map((t) => <EntityBadge key={t} type={t} />)}</div>
         )} />
-        <DataTable.Col source="channel" label="Where" render={(r) => <span className="font-mono text-xs">{r.channel}</span>} />
-        <DataTable.Col source="user" label="Author" render={(r) => <span className="font-mono text-xs">{r.user}</span>} />
+        <DataTable.Col source="channel" label="Where" render={(r) => <Where r={r} />} />
+        <DataTable.Col source="user" label="Author" render={(r) => <Who r={r} />} />
         <DataTable.Col source="expires_at" label="Expires" render={(r) => <span className="whitespace-nowrap text-muted-foreground">{formatTs(r.expires_at)}</span>} />
         <DataTable.Col source="id" label="Vault ID" disableSort render={(r) => <Mono>{String(r.id).slice(0, 8)}</Mono>} />
         <DataTable.Col label="" disableSort render={() => <RowActions />} />

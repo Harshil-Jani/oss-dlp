@@ -38,27 +38,56 @@ connector and the dashboard. The dashboard is published on the host's loopback o
 
 | Screen | What it shows |
 |---|---|
-| Overview | Removed, alerts, vault entries, failed actions; findings per day (last 14 days); counts by type; latest findings; audit chain status |
-| Findings | Every removal and alert, masked. Filter by type, channel, user, action, date; search; export CSV |
-| Audit log | Every audit row (removals, alerts, unlocks, restores, purges, admin logins), chain status, export CSV |
+| Overview | Removed, alerts, vault entries, failed actions; findings per day (last 14 days); counts by type; latest findings; audit chain status. Detections only |
+| Findings | Every removal and alert, masked. Filter by type, channel, user, action, date; search (names too); export CSV |
+| Audit log | Detections only (removals, alerts, failed actions) with detail and fingerprint, audit chain status, export CSV |
 | Vault | Removed originals, metadata only. **Unlock** shows the original once, in the dialog, after you give a reason. **Restore** sends it to its author by DM from the bot after you give a reason |
-| Connectors | Slack: connected or not, workspace, bot and admin user ids, scopes from the manifest (missing ones in red when the installed app lacks them), events, and what the connector can and cannot do |
+| Access log | Failed logins, lockouts, vault unlocks and restores (actor, reason, time), automatic purges. Its own chain status and CSV export. Successful logins are not recorded |
+| Connectors | Slack: connected or not, workspace, bot and admin user (names), scopes from the manifest (missing ones in red when the installed app lacks them), events, and what the connector can and cannot do |
 | Settings | `ossdlp.yaml` as the connector sees it: channel mode, DMs, admin channel, vault expiry, restore, channel overrides. Read-only in this version |
+
+## Names instead of Slack ids
+
+People, channels and DMs are shown by name: "Asha Rao", "#eng", "Your DM (notes to self)",
+"DM with Asha Rao", "Group DM: Asha Rao, Ravi K". Hover a name to see the Slack id.
+
+- Names are looked up with `users.info` and `conversations.info` and cached in the `names`
+  table for 24 hours. The audit and access logs keep the ids (stable, part of the hash
+  chain); names are display only.
+- DMs and group DMs are looked up with the admin's user token, because the bot is not a
+  member of them.
+- Needs the scopes `users:read`, `channels:read`, `groups:read` (bot) and `im:read`,
+  `mpim:read` (admin user). Until the app is reinstalled with them, the dashboard shows ids,
+  and a failed lookup is not retried for 10 minutes.
+- Search matches names that have been looked up at least once.
+
+## Two logs
+
+| Log | Table | What is in it |
+|---|---|---|
+| Audit log | `audit` | Detections: removals, alerts, failed actions. Masked value and keyed fingerprint, never the raw value |
+| Access log | `access_log` | Who touched originals or failed to get in: failed logins, lockouts, vault unlocks (allowed or refused), restores, purges. Actor, reason, time |
+
+Each has its own hash chain and its own verify (`ossdlp audit verify`, `ossdlp access verify`,
+and the status shown on each page). Older versions wrote admin logins, unlocks, restores and
+purges into `audit`; those rows stay there (removing them would break the chain) and are
+filtered out of every view and export.
 
 ## Security
 
 - **Bound to localhost** by default. Requests with any other `Host` header are refused
   (this also blocks DNS-rebinding tricks). To reach it from elsewhere, put it behind an HTTPS
   reverse proxy and add the host name to `OSSDLP_ALLOWED_HOSTS`.
-- **One admin, one password.** Wrong passwords are written to the audit log. After 5 wrong
-  tries from one address in 15 minutes, login is refused for a while.
+- **One admin, one password.** Wrong passwords are written to the access log. After 5 wrong
+  tries from one address in 15 minutes, login is refused for 15 minutes and a lockout row is
+  written. Successful logins are not recorded.
 - **Session cookie:** random id, httpOnly, `SameSite=Strict`, `Secure` when served over
   HTTPS, 12 hours. Sessions live in memory, so restarting `serve` signs everyone out.
 - **CSRF:** every write needs the session's token in an `X-CSRF-Token` header (the UI reads
   it from the `ossdlp_csrf` cookie).
 - **Vault:** lists never include ciphertext or plaintext. The original is returned only by
   `POST /api/vault/{id}/unlock`, with `Cache-Control: no-store`, and only after a reason is
-  given. Every unlock and restore is in the audit log as `dashboard-admin` with the reason.
+  given. Every unlock and restore is in the access log as `dashboard-admin` with the reason.
 - **Headers:** `Content-Security-Policy` (self only), `X-Frame-Options: DENY`,
   `Referrer-Policy: no-referrer`, `Cache-Control: no-store` on the API.
 - **No telemetry.** The UI kit's telemetry ping is switched off and fonts are bundled, so the
@@ -79,10 +108,13 @@ GET /api/findings?sort=["id","DESC"]&range=[0,24]&filter={"entity_type":"pan"}
 | `POST /api/auth/login` `{password}` | Start a session |
 | `POST /api/auth/logout` | End it |
 | `GET /api/auth/me` | Who is signed in |
-| `GET /api/findings`, `GET /api/findings/{id}` | Removals and alerts. Filters: `entity_type`, `channel`, `user`, `action`, `result`, `date_gte`, `date_lte`, `q` |
-| `GET /api/audit`, `GET /api/audit/{id}` | All audit rows, same filters |
-| `GET /api/audit/verify` | `{ok, rows, first_bad_id}` |
-| `GET /api/audit/export.csv?filter=...` | Streamed CSV, same filters |
+| `GET /api/findings`, `GET /api/findings/{id}` | Removals and alerts, with `user_name`, `channel_name`, `workspace_name`. Filters: `entity_type`, `channel`, `user`, `action`, `result`, `date_gte`, `date_lte`, `q` (also matches names) |
+| `GET /api/audit`, `GET /api/audit/{id}` | Detection rows, same filters |
+| `GET /api/audit/verify` | `{ok, rows, first_bad_id}` for the whole audit chain |
+| `GET /api/audit/export.csv?filter=...` | Streamed CSV of detections, same filters |
+| `GET /api/access`, `GET /api/access/{id}` | Access log. Filters: `action`, `result`, `actor`, `target`, `date_gte`, `date_lte`, `q` |
+| `GET /api/access/verify` | `{ok, rows, first_bad_id}` for the access chain |
+| `GET /api/access/export.csv?filter=...` | CSV of the access log |
 | `GET /api/vault`, `GET /api/vault/{id}` | Metadata: id, created, expires, channel, user, entity types |
 | `POST /api/vault/{id}/unlock` `{reason}` | The original text, once. Audited |
 | `POST /api/vault/{id}/restore` `{reason}` | DM the original to its author. Audited |

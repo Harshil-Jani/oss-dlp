@@ -25,6 +25,14 @@ are posted, and keeps an audit trail.
 | User (owner or admin) | `chat:write` | Delete other people's messages. In the admin's own DMs, also post the masked notice |
 | User (owner or admin) | `im:history` | Receive messages in the admin's DMs, including the self-DM (`message.im` user event) |
 | User (owner or admin) | `mpim:history` | Receive messages in group DMs the admin is in (`message.mpim` user event) |
+| Bot | `users:read` | Show people's names instead of ids in the dashboard (`users.info`) |
+| Bot | `channels:read` | Show `#name` for public channels (`conversations.info`) |
+| Bot | `groups:read` | Show `#name` for private channels the bot is in (`conversations.info`) |
+| User (owner or admin) | `im:read` | Name the admin's DMs ("Your DM (notes to self)", "DM with ...") in the dashboard and in alerts |
+| User (owner or admin) | `mpim:read` | Name the admin's group DMs ("Group DM: ...") |
+
+The last five are display only. Without them (for example before reinstalling the app after
+a manifest update) everything still works and ids are shown instead of names.
 | App-level | `connections:write` | Open the Socket Mode connection (made in app settings, not the manifest) |
 
 Why a user token? Slack lets a bot token delete only the bot's own messages. A user token can
@@ -219,8 +227,14 @@ gets the Slack error, and the audit row says `delete_failed`.
 Edits count. If someone edits a clean message to add a key, it is removed and the notice says
 "edited message".
 
-Low-confidence matches, and every match in an `alert` channel, only post an admin alert with the
-message timestamp. Nothing is deleted.
+Low-confidence matches, and every match in an `alert` channel, only post an admin alert. Nothing
+is deleted. The alert reads like this, with a link to the message (`chat.getPermalink`, no
+scope needed; for DMs the link is fetched with the admin's token, since the bot is not in them):
+
+```text
+@Harshil Jani posted a GitHub token `ghp_****gU9e` in your DM (notes to self). Alert mode: nothing was deleted. Open message
+@Asha posted an AWS key `AKIA****WXYZ` in #eng. Low confidence, so nothing was deleted. Open message
+```
 
 ## Restore
 
