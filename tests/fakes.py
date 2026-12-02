@@ -20,9 +20,21 @@ class FakeSlackClient:
         self.calls.append(("delete_message", channel, ts))
         self._maybe_fail("delete_message")
 
+    _next_ts: int = 0
+
+    def _ts(self) -> str:
+        self._next_ts += 1
+        return f"9000000000.{self._next_ts:06d}"
+
     def post_message(self, channel, text, thread_ts=None):
         self.calls.append(("post_message", channel, text, thread_ts))
         self._maybe_fail("post_message")
+        return self._ts()
+
+    def post_message_as_admin(self, channel, text, thread_ts=None):
+        self.calls.append(("post_message_as_admin", channel, text, thread_ts))
+        self._maybe_fail("post_message_as_admin")
+        return self._ts()
 
     def post_ephemeral(self, channel, user, text, thread_ts=None):
         self.calls.append(("post_ephemeral", channel, user, text, thread_ts))

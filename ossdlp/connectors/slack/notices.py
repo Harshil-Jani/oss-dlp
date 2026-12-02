@@ -9,6 +9,10 @@ from collections.abc import Sequence
 
 from ossdlp.scanner import Finding
 
+# Prefix of every message the guard posts with the admin's user token. Messages from the
+# admin that start with it are never scanned, so the guard cannot react to itself.
+MARKER = "[OSS-DLP]"
+
 LABELS = {
     "aws_access_key_id": "an AWS key",
     "aws_secret_access_key": "an AWS secret key",
@@ -116,4 +120,36 @@ def restore_dm_text(channel: str, actor: str, reason: str, original: str) -> str
         f"Reason given: {reason}.\n"
         "Only you can see this. If it is safe to share, you can post it again yourself.\n"
         f"```{fenced}```"
+    )
+
+
+def dm_repost_text(findings: Sequence[Finding], *, edited: bool = False) -> str:
+    what = "this edited message" if edited else "this message"
+    return (
+        f"{MARKER} Removed: {what} contained {describe(findings)}. "
+        "The original is locked in the vault."
+    )
+
+
+def dm_note_text(findings: Sequence[Finding], expiry_days: int) -> str:
+    seen: list[str] = []
+    for f in findings:
+        if f.entity_type not in seen:
+            seen.append(f.entity_type)
+    steps = "\n".join(f"\u2022 {GUIDANCE.get(t, 'Rotate or revoke it now.')}" for t in seen)
+    return (
+        f"I removed a message of yours in a direct message because it contained "
+        f"{describe(findings)}.\nWhat to do now:\n{steps}\n"
+        f"The original is kept encrypted for {expiry_days} days for audit and then deleted."
+    )
+
+
+def dm_removed_admin_text(user: str, findings: Sequence[Finding], vault_id: str) -> str:
+    return f"Removed a direct message from <@{user}>: {describe(findings)}. Vault id `{vault_id}`."
+
+
+def dm_alert_admin_text(user: str, ts: str, findings: Sequence[Finding], why: str) -> str:
+    return (
+        f"Possible sensitive data in a direct message from <@{user}> to the admin "
+        f"(message ts {ts}): {describe(findings)}. Not removed: {why}."
     )

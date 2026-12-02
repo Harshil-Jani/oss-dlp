@@ -6,6 +6,7 @@ Example::
     admin_channel: C0ADMIN1 # channel id for alerts; invite the bot to it
     vault_expiry_days: 7
     restore: notify_author  # the only restore mode in v0: original goes to its author by DM
+    dms: auto               # DMs and group DMs of the installing admin (see below)
     channels:               # per-channel overrides, keyed by channel id
       C0SUPPORT: alert
       C0RANDOM: "off"       # quote it: bare off is a YAML boolean
@@ -33,6 +34,11 @@ class Mode(StrEnum):
 RESTORE_MODES = ("notify_author",)
 
 
+# dms (DMs and group DMs the installing admin is in, received through the admin's user
+# token): auto = the admin's own messages are removed like in an auto channel and messages
+# from other people only alert; alert = every finding only alerts; off = DMs are ignored.
+
+
 class ConfigError(ValueError):
     pass
 
@@ -56,6 +62,7 @@ class SlackConfig:
     vault_expiry_days: int = 7
     channels: dict[str, Mode] = field(default_factory=dict)
     restore: str = "notify_author"
+    dms: Mode = Mode.AUTO
 
     def mode_for(self, channel: str) -> Mode:
         return self.channels.get(channel, self.mode)
@@ -65,7 +72,7 @@ class SlackConfig:
         data = data or {}
         if not isinstance(data, dict):
             raise ConfigError("config must be a mapping")
-        known = {"mode", "admin_channel", "vault_expiry_days", "channels", "restore"}
+        known = {"mode", "admin_channel", "vault_expiry_days", "channels", "restore", "dms"}
         unknown = set(data) - known
         if unknown:
             raise ConfigError(f"unknown config keys: {', '.join(sorted(unknown))}")
@@ -87,6 +94,7 @@ class SlackConfig:
             vault_expiry_days=expiry,
             channels={str(k): _mode(v, f"channels.{k}") for k, v in channels_raw.items()},
             restore=restore,
+            dms=_mode(data.get("dms", "auto"), "dms"),
         )
 
     @classmethod

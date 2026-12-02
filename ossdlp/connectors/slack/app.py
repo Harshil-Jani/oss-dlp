@@ -41,8 +41,23 @@ def _purge_loop(store: Store, stop: threading.Event) -> None:
         stop.wait(PURGE_INTERVAL_SECONDS)
 
 
-def build(config: SlackConfig, store: Store, env: dict[str, str]) -> tuple[App, SlackGuard]:
-    app = App(token=env["SLACK_BOT_TOKEN"])
+def build(
+    config: SlackConfig,
+    store: Store,
+    env: dict[str, str],
+    *,
+    app_kwargs: dict | None = None,
+) -> tuple[App, SlackGuard]:
+    """Wire the guard into a single-workspace Bolt app.
+
+    Events from the bot's subscription (channels) and from the admin's user subscription
+    (DMs) arrive on the same Socket Mode connection. Bolt authorizes every event with the
+    bot token's auth.test, whichever subscription delivered it, so the guard does not use
+    Bolt's context client: it holds its own bot client and admin client and picks the
+    token per action. Bolt's ignoring-self middleware only drops events whose user is the
+    bot user or whose bot_id is this bot, so the admin's own messages reach the guard.
+    """
+    app = App(token=env["SLACK_BOT_TOKEN"], **(app_kwargs or {}))
     auth = app.client.auth_test()
     admin = WebClient(token=env["SLACK_ADMIN_USER_TOKEN"])
     admin_auth = admin.auth_test()
@@ -59,6 +74,7 @@ def build(config: SlackConfig, store: Store, env: dict[str, str]) -> tuple[App, 
         bot_user_id=auth.get("user_id"),
         bot_id=auth.get("bot_id"),
         workspace=auth.get("team_id"),
+        admin_user_id=admin_auth.get("user_id"),
     )
 
     @app.event("message")

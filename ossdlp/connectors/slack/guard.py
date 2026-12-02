@@ -12,6 +12,19 @@ Kept free of Bolt so it can be tested with a fake client. For each message:
 4. Otherwise (low confidence, or channel in ``alert``): post an alert to the admin
    channel only.
 
+Direct messages (``channel_type`` im / mpim) reach the app only through the installing
+admin's USER event subscription, so they are DMs the admin is in. Config key ``dms``:
+
+- the admin's own message with a high-confidence finding (``dms: auto``): vault, delete
+  with the admin token, post a masked notice in the same conversation with the admin
+  token (the bot is not a member of the admin's DMs), then the bot DMs the admin a
+  rotate-this-key note. Vault and audit work exactly as in channels.
+- a message from anyone else: it is their private conversation with the admin, so v0
+  only alerts the admin channel and never deletes it.
+
+No loops: every message the guard posts with the admin token starts with
+``notices.MARKER`` and its ts is stored, and both are skipped when they come back.
+
 Restore (``restore``) sends a removed original back to its author in a private DM from
 the bot. It is never reposted to the channel: a bot cannot post as the author, and a
 public repost would re-expose the value to everyone.
@@ -83,6 +96,7 @@ class _Message:
     thread_ts: str | None
     edited: bool
     workspace: str | None
+    is_dm: bool = False
 
     @property
     def reply_thread(self) -> str | None:
@@ -102,6 +116,7 @@ class SlackGuard:
         bot_user_id: str | None = None,
         bot_id: str | None = None,
         workspace: str | None = None,
+        admin_user_id: str | None = None,
     ):
         self.config = config
         self.store = store
@@ -109,6 +124,7 @@ class SlackGuard:
         self.bot_user_id = bot_user_id
         self.bot_id = bot_id
         self.workspace = workspace
+        self.admin_user_id = admin_user_id
 
     # Event parsing -------------------------------------------------------
 
@@ -140,6 +156,9 @@ class SlackGuard:
         ts = msg.get("ts")
         if not channel or not ts:
             return "missing channel or ts"
+        channel_type = event.get("channel_type") or msg.get("channel_type")
+        # Without channel_type, fall back on the id: DM channel ids start with D.
+        is_dm = channel_type in ("im", "mpim") if channel_type else str(channel).startswith("D")
         return _Message(
             channel=channel,
             user=user,
@@ -148,6 +167,7 @@ class SlackGuard:
             thread_ts=msg.get("thread_ts"),
             edited=edited,
             workspace=event.get("team") or msg.get("team") or team_id or self.workspace,
+            is_dm=is_dm,
         )
 
     def _first_time(self, m: _Message, findings: Sequence[Finding], event_id: str | None) -> bool:
@@ -175,16 +195,43 @@ class SlackGuard:
         if isinstance(parsed, str):
             return GuardResult("ignored", parsed)
         m = parsed
-        mode = self.config.mode_for(m.channel)
-        if mode is Mode.OFF:
-            return GuardResult("ignored", "channel off")
+        if self.store.events.was_posted(
+            tool=TOOL, workspace=m.workspace, channel=m.channel, ts=m.ts
+        ):
+            return GuardResult("ignored", "own repost")
+        # The marker is only trusted on the admin's messages: the guard posts as the admin,
+        # and nobody else can, so a marker typed by someone else does not skip the scan.
+        is_admin = self.admin_user_id is not None and m.user == self.admin_user_id
+        if is_admin and m.text.lstrip().startswith(notices.MARKER):
+            return GuardResult("ignored", "marker")
+
+        if m.is_dm:
+            mode = self.config.dms
+            if mode is Mode.OFF:
+                return GuardResult("ignored", "dms off")
+        else:
+            mode = self.config.mode_for(m.channel)
+            if mode is Mode.OFF:
+                return GuardResult("ignored", "channel off")
         findings = scan(slack_plain_text(m.text))
         if not findings:
             return GuardResult("clean")
         if not self._first_time(m, findings, event_id):
             return GuardResult("ignored", "already handled", findings)
 
-        if mode is Mode.AUTO and any(f.is_high for f in findings):
+        high = any(f.is_high for f in findings)
+        if m.is_dm:
+            if mode is Mode.AUTO and high and is_admin:
+                return self._remove_dm(m, findings)
+            if mode is Mode.ALERT:
+                why = "dms are in alert mode"
+            elif not is_admin:
+                why = "direct message from someone else, v0 only alerts"
+            else:
+                why = "low confidence"
+            return self._alert(m, findings, why)
+
+        if mode is Mode.AUTO and high:
             return self._remove(m, findings)
         why = "channel is in alert mode" if mode is Mode.ALERT else "low confidence"
         return self._alert(m, findings, why)
@@ -219,7 +266,9 @@ class SlackGuard:
             return e.code
         return None
 
-    def _remove(self, m: _Message, findings: list[Finding]) -> GuardResult:
+    def _vault_and_delete(self, m: _Message, findings: list[Finding]) -> str | GuardResult:
+        """Store the original, then delete it. Returns the vault id, or the failure result
+        (vault copy dropped, admin told, failure audited)."""
         vault_id = self.store.vault.put(
             m.text,
             tool=TOOL,
@@ -239,8 +288,17 @@ class SlackGuard:
             detail = f"delete_error:{e.code}"
             if admin_err:
                 detail += f" admin_alert_error:{admin_err}"
+            if m.is_dm:
+                detail += " dm"
             self._audit(m, findings, "remove", "delete_failed", detail)
             return GuardResult("remove_failed", e.code, findings)
+        return vault_id
+
+    def _remove(self, m: _Message, findings: list[Finding]) -> GuardResult:
+        outcome = self._vault_and_delete(m, findings)
+        if isinstance(outcome, GuardResult):
+            return outcome
+        vault_id = outcome
 
         problems: list[str] = []
         try:
@@ -271,8 +329,48 @@ class SlackGuard:
         self._audit(m, findings, "remove", "ok", detail)
         return GuardResult("removed", " ".join(problems), findings, vault_id)
 
+    def _remove_dm(self, m: _Message, findings: list[Finding]) -> GuardResult:
+        """The admin's own DM: delete, masked notice as the admin, bot note to the admin."""
+        outcome = self._vault_and_delete(m, findings)
+        if isinstance(outcome, GuardResult):
+            return outcome
+        vault_id = outcome
+
+        problems: list[str] = []
+        try:
+            ts = self.client.post_message_as_admin(
+                m.channel, notices.dm_repost_text(findings, edited=m.edited), m.reply_thread
+            )
+            if ts:
+                self.store.events.record_posted(
+                    tool=TOOL, workspace=m.workspace, channel=m.channel, ts=ts
+                )
+        except SlackActionError as e:
+            problems.append(f"repost_error:{e.code}")
+        try:
+            # A user id as the channel posts to the bot's DM with that user.
+            self.client.post_message(
+                m.user, notices.dm_note_text(findings, self.store.vault.expiry_days)
+            )
+        except SlackActionError as e:
+            problems.append(f"note_error:{e.code}")
+        if self.config.admin_channel:
+            err = self._admin_post(notices.dm_removed_admin_text(m.user, findings, vault_id))
+            if err:
+                problems.append(f"admin_alert_error:{err}")
+
+        detail = " ".join([f"vault:{vault_id}", "dm", *problems])
+        if m.edited:
+            detail += " edited"
+        self._audit(m, findings, "remove", "ok", detail)
+        return GuardResult("removed", " ".join(problems), findings, vault_id)
+
     def _alert(self, m: _Message, findings: list[Finding], why: str) -> GuardResult:
-        err = self._admin_post(notices.alert_admin_text(m.user, m.channel, m.ts, findings, why))
+        if m.is_dm:
+            text = notices.dm_alert_admin_text(m.user, m.ts, findings, why)
+        else:
+            text = notices.alert_admin_text(m.user, m.channel, m.ts, findings, why)
+        err = self._admin_post(text)
         detail = why + (f" admin_alert_error:{err}" if err else "")
         self._audit(m, findings, "alert", "failed" if err else "ok", detail)
         return GuardResult("alerted", why, findings)
