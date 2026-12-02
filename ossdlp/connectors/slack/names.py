@@ -9,7 +9,7 @@
 
 Names are cached in SQLite for 24 hours. When a lookup fails (for example a scope the
 installed app does not have yet) the id is shown instead, and the failure is remembered
-for 10 minutes so a page load does not hammer the API.
+for 5 minutes (in memory only) so a page load does not hammer the API.
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from typing import Any, Protocol
 from ossdlp.store.names import NameCache
 
 log = logging.getLogger(__name__)
-FAILURE_TTL_SECONDS = 600
+FAILURE_TTL_SECONDS = 300  # failed lookups are retried after 5 minutes, never stored
 SELF_DM_LABEL = "Your DM (notes to self)"
 DASHBOARD_ADMIN = "dashboard-admin"
 

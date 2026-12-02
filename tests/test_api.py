@@ -529,3 +529,20 @@ def test_search_by_name(populated):
     assert hits and all(h["user"] == "UASHA" for h in hits)
     eng = c.get("/api/findings", params={"filter": '{"q":"#eng"}'}).json()
     assert eng and all(h["channel"] == "CENG" for h in eng)
+
+
+def test_failed_lookup_retried_after_five_minutes_and_not_stored(populated, monkeypatch):
+    """Scopes granted later (app reinstalled) must show up without restarting serve."""
+    from ossdlp.connectors.slack import names as names_mod
+
+    store = populated[0]
+    names, client = _names(store, fail=True)
+    clock = [1000.0]
+    monkeypatch.setattr(names_mod.time, "monotonic", lambda: clock[0])
+    assert names.conversations(["DSELF"]) == {}
+    assert names.cache.get(["DSELF"]) == {}  # the failure is not written to the names table
+    client.fail = False  # app reinstalled with the new scopes
+    clock[0] += 299
+    assert names.conversations(["DSELF"]) == {}  # still inside the 5 minute back-off
+    clock[0] += 2
+    assert names.conversations(["DSELF"]) == {"DSELF": "Your DM (notes to self)"}

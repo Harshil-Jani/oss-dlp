@@ -58,7 +58,7 @@ People, channels and DMs are shown by name: "Asha Rao", "#eng", "Your DM (notes 
   member of them.
 - Needs the scopes `users:read`, `channels:read`, `groups:read` (bot) and `im:read`,
   `mpim:read` (admin user). Until the app is reinstalled with them, the dashboard shows ids,
-  and a failed lookup is not retried for 10 minutes.
+  and a failed lookup is retried after 5 minutes (failures are never stored).
 - Search matches names that have been looked up at least once.
 
 ## Two logs
