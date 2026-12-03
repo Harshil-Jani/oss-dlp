@@ -2,17 +2,42 @@
 
 # OSS-DLP
 
-**Keep secrets out of Slack.**
+**Keep secrets out of Slack and Telegram.**
 
 Your AI agent can read every secret your team ever pasted into Slack. OSS-DLP removes new ones
 right after they are posted. Free, open source, and it runs on your own server.
 
-> **Early release (v0).** Slack is the first connector. It passes automated tests against a simulated Slack, but has not yet run on a real Slack workspace. Please [open an issue](https://github.com/Harshil-Jani/oss-dlp/issues) if something breaks.
+> **Early release (v0).** Slack and Telegram are live and have been tested on a real free Slack workspace and a real Telegram group. Please [open an issue](https://github.com/Harshil-Jani/oss-dlp/issues) if something breaks.
 
 
 ![OSS-DLP end to end: a key and a PAN removed in Slack, the author told to rotate, the admin dashboard keeping the proof](assets/demo/end-to-end.gif)
 
-Full video (39 s): [assets/demo/end-to-end.mp4](assets/demo/end-to-end.mp4)
+Full video (40 s, 1080p): [assets/demo/end-to-end.mp4](assets/demo/end-to-end.mp4)
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Overview: every catch, split by Slack and Telegram](assets/screenshots/overview.jpg) | ![Findings: filter by secret type](assets/screenshots/findings.jpg) |
+| **Overview.** Every catch, split by connector, with the change since last period. | **Findings.** Type chips with counts: AWS keys, PANs, card numbers and more. |
+| ![Connectors: one row per tool, expand for details](assets/screenshots/connectors-open.jpg) | ![Vault: encrypted originals, unlock needs a reason](assets/screenshots/vault.jpg) |
+| **Connectors.** One row per tool. Expand to see what it can and cannot do. | **Vault.** Originals stay encrypted. Unlocking needs a written reason. |
+| ![Audit log: hash-chained, masked values only](assets/screenshots/audit.jpg) | ![Access log: who touched the vault](assets/screenshots/access.jpg) |
+| **Audit log.** Every removal and alert, hash-chained, masked values only. | **Access log.** Who unlocked what and why, kept apart from detections. |
+
+Screenshots use `ossdlp demo` data. Every value is fake.
+
+## Guides
+
+| I want to | Read |
+|---|---|
+| Try it in one minute | [Try it in one command](#try-it-in-one-command), [docs/DEMO.md](docs/DEMO.md) |
+| Run it for my team on a server | [docs/DEPLOY.md](docs/DEPLOY.md) |
+| Connect Slack | [docs/connectors/slack.md](docs/connectors/slack.md) |
+| Connect Telegram | [docs/connectors/telegram.md](docs/connectors/telegram.md) |
+| Use the dashboard | [docs/ADMIN.md](docs/ADMIN.md) |
+| Know exactly what it detects | [docs/DETECTION.md](docs/DETECTION.md) |
+| Write a new connector | [docs/connectors/TEMPLATE.md](docs/connectors/TEMPLATE.md) |
 
 ## What it does
 
@@ -68,7 +93,7 @@ docker run --rm -p 127.0.0.1:8788:8788 ghcr.io/harshil-jani/oss-dlp demo
 
 Open http://127.0.0.1:8788. The dashboard is filled with fake findings, no tokens and no
 password needed. Ctrl+C stops it and deletes the data. From a clone of this repo,
-`docker compose --profile demo up` does the same.
+`docker compose --profile demo up` does the same. Without Docker: `uv run ossdlp demo --simulate` (a new fake finding every 10 seconds).
 
 ### Run it for your Slack workspace
 
