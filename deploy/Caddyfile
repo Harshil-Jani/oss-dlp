@@ -1,0 +1,7 @@
+# HTTPS in front of the OSS-DLP admin (compose profile "proxy").
+# Caddy gets and renews the certificate for OSSDLP_DOMAIN automatically.
+# In .env set OSSDLP_DOMAIN, OSSDLP_ALLOWED_HOSTS (same name) and FORWARDED_ALLOW_IPS=*.
+{$OSSDLP_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy admin:8787
+}

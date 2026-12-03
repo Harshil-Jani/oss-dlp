@@ -1,0 +1,105 @@
+# OSS-DLP with Docker Compose (v2.24 or newer). Guide: docs/DEPLOY.md
+#
+#   ./scripts/init.sh                                          # once: .env + ossdlp.yaml
+#   docker compose up -d                                       # admin dashboard only
+#   docker compose --profile slack --profile telegram up -d    # plus the connectors you use
+#   docker compose --profile demo up                           # fake data, no tokens
+#
+# Every service runs the same image. Data (SQLite vault, audit and access logs) lives in
+# the named volume "ossdlp-data", shared by all services; SQLite runs in WAL mode with a
+# busy timeout, so several containers can write to it. Use local disk, not NFS.
+
+name: oss-dlp
+
+x-ossdlp: &ossdlp
+  image: ${OSSDLP_IMAGE:-ghcr.io/harshil-jani/oss-dlp}:${OSSDLP_VERSION:-latest}
+  env_file:
+    - path: .env
+      required: false # so `docker compose run --rm admin keygen` works before .env exists
+  volumes:
+    - ossdlp-data:/data
+    - type: bind
+      source: ./ossdlp.yaml
+      target: /config/ossdlp.yaml
+      read_only: true
+      bind:
+        create_host_path: false # fail clearly instead of creating a directory
+  restart: unless-stopped
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop: [ALL]
+  security_opt:
+    - no-new-privileges:true
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
+
+services:
+  # Admin dashboard and API. Published on the host's loopback only. To reach it from
+  # other machines, put a reverse proxy with HTTPS in front (the "proxy" profile below,
+  # or your own) and set OSSDLP_ALLOWED_HOSTS in .env. Do not set OSSDLP_ADMIN_BIND to
+  # 0.0.0.0 without a firewall: the dashboard holds the vault.
+  admin:
+    <<: *ossdlp
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+    command: ["serve", "--host", "0.0.0.0", "--port", "8787"]
+    ports:
+      - "${OSSDLP_ADMIN_BIND:-127.0.0.1}:${OSSDLP_ADMIN_PORT:-8787}:8787"
+
+  slack:
+    <<: *ossdlp
+    profiles: [slack]
+    command: ["slack"]
+
+  telegram:
+    <<: *ossdlp
+    profiles: [telegram]
+    command: ["telegram"]
+
+  # Fake data, no tokens, no password. Own temp store; never touches ossdlp-data or .env.
+  demo:
+    image: ${OSSDLP_IMAGE:-ghcr.io/harshil-jani/oss-dlp}:${OSSDLP_VERSION:-latest}
+    profiles: [demo]
+    command: ["demo", "--simulate"]
+    ports:
+      - "127.0.0.1:${OSSDLP_DEMO_PORT:-8788}:8788"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+
+  # Optional HTTPS in front of the admin: Caddy gets a certificate automatically.
+  # Needs OSSDLP_DOMAIN in .env, DNS pointing at this server, ports 80 and 443 open.
+  proxy:
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    profiles: [proxy]
+    restart: unless-stopped
+    environment:
+      OSSDLP_DOMAIN: ${OSSDLP_DOMAIN:-}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - admin
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+volumes:
+  ossdlp-data:
+  caddy-data:
+  caddy-config:
