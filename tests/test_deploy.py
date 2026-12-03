@@ -144,7 +144,7 @@ def test_slack_check_tokens_names_the_bad_token():
             if self.token == "bad-admin":
                 raise SlackApiError("x", {"ok": False, "error": "invalid_auth"})
 
-        def apps_connections_open(self):
+        def apps_connections_open(self, *, app_token):
             raise SlackApiError("x", {"ok": False, "error": "invalid_auth"})
 
     env = {"SLACK_BOT_TOKEN": "ok", "SLACK_ADMIN_USER_TOKEN": "bad-admin", "SLACK_APP_TOKEN": "a"}

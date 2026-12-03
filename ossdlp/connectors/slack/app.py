@@ -83,7 +83,11 @@ def check_tokens(env: dict[str, str], client_factory=WebClient) -> None:
         ("SLACK_APP_TOKEN", "apps_connections_open"),
     ):
         try:
-            getattr(client_factory(token=env[name]), call)()
+            client = client_factory(token=env[name])
+            if call == "apps_connections_open":
+                client.apps_connections_open(app_token=env[name])
+            else:
+                getattr(client, call)()
         except SlackClientError as e:
             raise _slack_error(e, name) from None
 
