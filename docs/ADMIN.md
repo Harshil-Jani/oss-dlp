@@ -23,9 +23,9 @@ If `OSSDLP_ADMIN_PASSWORD` is not set, `serve` makes a random one for that run a
 once to the terminal. It changes on every restart, so set it in `.env` for anything but a
 quick look.
 
-With Docker, `docker compose -f deploy/docker-compose.yml up -d --build` starts the Slack
-connector and the dashboard. The dashboard is published on the host's loopback only
-(`127.0.0.1:8787`).
+With Docker, `docker compose up -d` starts the dashboard (add `--profile slack` and/or
+`--profile telegram` for the connectors). It is published on the host's loopback only
+(`127.0.0.1:8787`). For HTTPS behind a reverse proxy, see [DEPLOY.md](DEPLOY.md#5-https-for-the-dashboard-optional).
 
 | Option | Default | What it does |
 |---|---|---|
@@ -33,6 +33,7 @@ connector and the dashboard. The dashboard is published on the host's loopback o
 | `--port` | `8787` | Port |
 | `--config` | `$OSSDLP_CONFIG` or `ossdlp.yaml` | Config shown on the Settings screen and used by restore |
 | `OSSDLP_ALLOWED_HOSTS` | empty | Extra host names to accept (comma separated), for a reverse proxy |
+| `FORWARDED_ALLOW_IPS` | `127.0.0.1` | Proxies whose `X-Forwarded-*` headers are trusted (uvicorn). Behind a proxy in Docker set `*`, so the cookie is `Secure` and the lockout sees real client addresses |
 
 ## Screens
 
@@ -95,8 +96,8 @@ filtered out of every view and export.
 
 ## API
 
-All routes are under `/api` and need a session, except `POST /api/auth/login` and
-`/healthz`. Lists follow react-admin's simple REST style:
+All routes are under `/api` and need a session, except `POST /api/auth/login`,
+`GET /api/health` (`{ok, version, demo}`, for health checks) and `/healthz`. Lists follow react-admin's simple REST style:
 
 ```
 GET /api/findings?sort=["id","DESC"]&range=[0,24]&filter={"entity_type":"pan"}
@@ -127,4 +128,3 @@ GET /api/findings?sort=["id","DESC"]&range=[0,24]&filter={"entity_type":"pan"}
 - Editing settings from the dashboard (edit `ossdlp.yaml` and restart the connector).
 - More than one admin, roles, SSO.
 - Dismiss or mark a finding as a false positive.
-- The Docker image with the dashboard has not been built and tested yet.

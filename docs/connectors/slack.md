@@ -90,11 +90,11 @@ Being a member is the safe choice.
 
 ### 5. Run
 
-With Docker, from the repo root:
+With Docker, from the repo root (full server guide: [DEPLOY.md](../DEPLOY.md)):
 
 ```bash
-docker compose -f deploy/docker-compose.yml up -d --build
-docker compose -f deploy/docker-compose.yml logs -f
+docker compose --profile slack up -d
+docker compose logs -f slack
 ```
 
 Without Docker:
@@ -256,9 +256,9 @@ ossdlp vault unlock <vault id> --actor you@example.com --reason "ticket 123"
 2. After `vault_expiry_days` the original is gone and unlock is refused as `expired`.
 3. Expired entries are purged every hour while the app runs. To purge now: `ossdlp vault purge`.
 
-With Docker, put `docker compose -f deploy/docker-compose.yml exec slack` in front of any
-`ossdlp` command. The container is read-only, so run `audit export` without `--out` and it
-prints to the screen.
+With Docker, put `docker compose exec admin` in front of any `ossdlp` command
+(`exec slack` for `slack-restore`). The container is read-only, so run `audit export` without
+`--out` and redirect on the host: `docker compose exec admin ossdlp audit export > audit.csv`.
 
 ## Audit log
 

@@ -35,14 +35,12 @@ admin can.
 ## 3. Configure
 
 ```bash
-cp .env.example .env               # paste the three tokens
-uv run ossdlp keygen >> .env       # or: docker run --rm oss-dlp:local keygen >> .env
-cp ossdlp.example.yaml ossdlp.yaml # set admin_channel and any per-channel modes
+./scripts/init.sh                  # writes .env (fresh keys, admin password) and ossdlp.yaml
 ```
 
-Then remove the empty `OSSDLP_VAULT_KEY=` / `OSSDLP_HMAC_KEY=` lines that came from
-`.env.example`, so only the generated values remain. Keep a backup of `OSSDLP_VAULT_KEY`
-somewhere safe: without it, vault entries cannot be read.
+Paste the three tokens into `.env` and set `admin_channel` and any per-channel modes in
+`ossdlp.yaml`. `init.sh` never overwrites an existing file. Keep a backup of
+`OSSDLP_VAULT_KEY` somewhere safe: without it, vault entries cannot be read.
 
 ## 4. Invite the bot (and the admin user) to channels
 
@@ -54,11 +52,11 @@ part of"; whether that applies to public channels is not stated (see connectors/
 
 ## 5. Run
 
-With Docker (one command, from the repo root):
+With Docker (one command, from the repo root; server guide in [DEPLOY.md](DEPLOY.md)):
 
 ```bash
-docker compose -f deploy/docker-compose.yml up -d --build
-docker compose -f deploy/docker-compose.yml logs -f
+docker compose --profile slack up -d
+docker compose logs -f slack
 ```
 
 Without Docker:
@@ -93,8 +91,8 @@ channel should get a removal notice.
 Check the audit trail:
 
 ```bash
-docker compose -f deploy/docker-compose.yml exec slack ossdlp audit export
-docker compose -f deploy/docker-compose.yml exec slack ossdlp audit verify
+docker compose exec admin ossdlp audit export
+docker compose exec admin ossdlp audit verify
 ```
 
 ## Day to day

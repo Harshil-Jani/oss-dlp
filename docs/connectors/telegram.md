@@ -53,6 +53,15 @@ The `vault_expiry_days` key at the top of the file applies to Telegram too.
 
 ### 3. Run
 
+With Docker, from the repo root (server guide: [DEPLOY.md](../DEPLOY.md)):
+
+```bash
+docker compose --profile telegram up -d
+docker compose logs -f telegram
+```
+
+Without Docker:
+
 ```bash
 set -a; source .env; set +a
 uv run ossdlp telegram --config ossdlp.yaml

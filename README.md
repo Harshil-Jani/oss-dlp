@@ -58,18 +58,31 @@ The notice in the channel looks like this:
 
 The rest of the message is not reposted.
 
-## Quickstart (free Slack workspace)
+## Quickstart
 
-About 15 minutes. You need uv, Docker and a Slack workspace
-where you are an owner or admin. If you create a free workspace for testing, you are its owner.
+### Try it in one command
 
-### 1. Create the Slack app
+```bash
+docker run --rm -p 127.0.0.1:8788:8788 ghcr.io/harshil-jani/oss-dlp demo
+```
+
+Open http://127.0.0.1:8788. The dashboard is filled with fake findings, no tokens and no
+password needed. Ctrl+C stops it and deletes the data. From a clone of this repo,
+`docker compose --profile demo up` does the same.
+
+### Run it for your Slack workspace
+
+About 15 minutes. You need Docker (Compose v2.24+) and a Slack workspace where you are an
+owner or admin. If you create a free workspace for testing, you are its owner. Deploying on a
+server for a company, with HTTPS, backups and upgrades: [docs/DEPLOY.md](docs/DEPLOY.md).
+
+#### 1. Create the Slack app
 
 1. Open https://api.slack.com/apps and choose **Create New App > From a manifest**.
 2. Pick your workspace.
 3. Paste [`ossdlp/connectors/slack/manifest.yaml`](ossdlp/connectors/slack/manifest.yaml) and create the app.
 
-### 2. Get the three tokens
+#### 2. Get the three tokens
 
 1. **Basic Information > App-Level Tokens > Generate Token and Scopes.** Add `connections:write`. Copy the `xapp-...` token.
 2. **OAuth & Permissions > Install to Workspace.** A workspace owner or admin must click Install.
@@ -77,35 +90,36 @@ where you are an owner or admin. If you create a free workspace for testing, you
 
 Treat all three like passwords.
 
-### 3. Configure
+#### 3. Configure
 
 ```bash
 git clone https://github.com/Harshil-Jani/oss-dlp.git
 cd oss-dlp
-cp .env.example .env
-uv run ossdlp keygen >> .env
-cp ossdlp.example.yaml ossdlp.yaml
+./scripts/init.sh
 ```
 
-Then:
+`init.sh` writes `.env` with a fresh vault key, HMAC key and admin password (printed once), and
+copies `ossdlp.example.yaml` to `ossdlp.yaml`. It never overwrites an existing file. Then:
 
 1. In `.env`, paste the tokens: `xapp-...` into `SLACK_APP_TOKEN`, `xoxb-...` into `SLACK_BOT_TOKEN`, `xoxp-...` into `SLACK_ADMIN_USER_TOKEN`.
-2. In `.env`, delete the empty `OSSDLP_VAULT_KEY=` and `OSSDLP_HMAC_KEY=` lines, so only the generated ones stay.
-3. Back up `OSSDLP_VAULT_KEY`. Without it, the vault cannot be read.
-4. In `ossdlp.yaml`, set `admin_channel` to your admin channel's ID.
+2. Back up `OSSDLP_VAULT_KEY` from `.env`. Without it, the vault cannot be read.
+3. In `ossdlp.yaml`, set `admin_channel` to your admin channel's ID.
 
-The `keygen` step needs [uv](https://docs.astral.sh/uv/).
-
-### 4. Run
+#### 4. Run
 
 ```bash
-docker compose -f deploy/docker-compose.yml up -d --build
-docker compose -f deploy/docker-compose.yml logs -f
+docker compose --profile slack up -d
+docker compose logs -f slack
 ```
 
-The log should show `starting Socket Mode`. Socket Mode means no public URL and no open ports.
+Add `--profile telegram` for the [Telegram connector](docs/connectors/telegram.md). The log
+should show `starting Socket Mode`. Socket Mode means no public URL and no open ports. The
+admin dashboard is on http://127.0.0.1:8787 (sign in with `OSSDLP_ADMIN_PASSWORD` from `.env`).
 
-### 5. Invite and test
+Without Docker: `uv sync`, `set -a; source .env; set +a`, `uv run ossdlp slack`
+([docs/SETUP.md](docs/SETUP.md)).
+
+#### 5. Invite and test
 
 1. In each channel to guard, and in the admin channel, run `/invite @OSS-DLP`.
 2. Make sure the admin who installed the app is also a member of those channels.
@@ -149,7 +163,7 @@ Every connector doc follows [docs/connectors/TEMPLATE.md](docs/connectors/TEMPLA
 
 ## Day to day
 
-**Admin dashboard:** `ossdlp serve`, then open http://127.0.0.1:8787. Overview, findings, audit
+**Admin dashboard:** http://127.0.0.1:8787 (the `admin` service, or `ossdlp serve`). Overview, findings, audit
 log, vault (unlock and restore with a reason), connectors and settings. See
 [docs/ADMIN.md](docs/ADMIN.md).
 
@@ -162,7 +176,9 @@ log, vault (unlock and restore with a reason), connectors and settings. See
 | Read one removed message (logged) | `ossdlp vault unlock <vault id> --actor you@example.com --reason "ticket 123"` |
 | Send a removed message back to its author by DM | `ossdlp slack-restore <vault id> --actor you@example.com --reason "false alarm"` |
 
-With Docker, put `docker compose -f deploy/docker-compose.yml exec slack` in front of each one, and drop `--out audit.csv` (the container is read-only, so the log prints to the screen).
+With Docker, put `docker compose exec admin` in front of each one (`exec slack` for
+`slack-restore`), and drop `--out audit.csv` (the container is read-only, so write it with
+`> audit.csv` on the host). Backups: `docker compose exec -T admin ossdlp backup - > backup.db`.
 
 ## Get it deployed for your team
 
