@@ -25,6 +25,7 @@ import { DetailSheet, LinkButton, MobileRow } from "@/components/lists"
 import { FindingDetail } from "@/pages/findings"
 import { ID_TYPES, SECRET_TYPES, apiGet, entityLabel, formatDay, formatTs, relTime, toolLabel } from "@/lib/api"
 import { cn } from "@/lib/utils"
+import { useIsMobile } from "@/hooks/use-mobile"
 
 type Counts = { findings: number; removed: number; alerted: number; failed: number }
 type Day = { day: string; removed: number; alerted: number; failed?: number; slack?: number; telegram?: number; other?: number }
@@ -143,11 +144,12 @@ const dayTotal = (d: Day) => (d.slack ?? 0) + (d.telegram ?? 0) + (d.other ?? 0)
 
 const Chart = ({ data, days }: { data: Day[]; days: number }) => {
   const [hover, setHover] = useState<number | null>(null)
+  const mobile = useIsMobile()
   const totals = data.map(dayTotal)
   const sum = totals.reduce((a, b) => a + b, 0)
   const max = niceMax(Math.max(0, ...totals))
   const busiest = totals.indexOf(Math.max(...totals))
-  const every = days <= 7 ? 1 : days <= 14 ? 2 : 7
+  const every = (days <= 7 ? 1 : days <= 14 ? 2 : days <= 30 ? 7 : 14) * (mobile && days > 7 ? 2 : 1)
   const tip = (d: Day) => {
     const parts = [`Slack ${d.slack ?? 0}`, `Telegram ${d.telegram ?? 0}`]
     if (d.other) parts.push(`other ${d.other}`)
@@ -178,7 +180,9 @@ const Chart = ({ data, days }: { data: Day[]; days: number }) => {
                   onMouseLeave={() => setHover(null)}
                   onFocus={() => setHover(i)}
                   onBlur={() => setHover(null)}
-                  className="group relative flex h-full min-w-0 flex-1 flex-col items-center justify-end rounded-[2px] focus-visible:outline-offset-0"
+                  tabIndex={mobile ? -1 : undefined}
+                  aria-hidden={mobile ? true : undefined}
+                  className="group relative flex h-full min-w-0 flex-1 flex-col items-center justify-end rounded-[2px] focus-visible:outline-offset-0 max-md:pointer-events-none"
                 >
                   {t > 0 ? (
                     <span className="mb-0.5 text-xs font-medium tabular-nums text-foreground max-md:hidden">{t}</span>
@@ -296,7 +300,7 @@ const ByType = ({ data }: { data: Stats["by_entity_type"] }) => {
               <li key={d.entity_type}>
                 <LinkBase
                   to={`/findings?filter=${encodeURIComponent(JSON.stringify({ entity_type: d.entity_type }))}`}
-                  className="block rounded-[2px] py-1.5 hover:bg-canvas"
+                  className="block rounded-[2px] py-1.5 hover:bg-canvas max-md:min-h-11"
                 >
                   <div className="flex items-baseline gap-2">
                     <span className="flex-1 text-sm text-foreground">{entityLabel(d.entity_type)}</span>
@@ -454,7 +458,11 @@ export const Dashboard = () => {
     placeholderData: (prev) => prev,
     retry: false,
   })
-  const { data: connectors } = useGetList<Connector>("connectors", undefined, { onError: () => undefined, retry: false })
+  const {
+    data: connectors,
+    error: connectorsError,
+    refetch: refetchConnectors,
+  } = useGetList<Connector>("connectors", undefined, { onError: () => undefined, retry: false })
 
   const header = (
     <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
@@ -550,7 +558,11 @@ export const Dashboard = () => {
         </Panel>
         <Panel className={cn("col-span-12 xl:col-span-4", stagger(1))}>
           <SectionTitle title="Connectors" caption={`Findings in the last ${days} days`} />
-          <ConnectorsMini connectors={connectors} tools={tools} />
+          {connectorsError ? (
+            <InlineError title="Could not load connectors" error={connectorsError} onRetry={() => refetchConnectors()} />
+          ) : (
+            <ConnectorsMini connectors={connectors} tools={tools} />
+          )}
         </Panel>
 
         <Panel className={cn("col-span-12 xl:col-span-4", stagger(2))}>

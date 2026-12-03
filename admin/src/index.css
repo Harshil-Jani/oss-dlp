@@ -174,8 +174,15 @@
 }
 
 /* sonner draws its own toast box; keep it on the 2px rule too */
-[data-sonner-toast] {
+[data-sonner-toast],
+[data-sonner-toast] [data-close-button] {
   border-radius: 2px !important;
+}
+@media (max-width: 767px) {
+  [data-sonner-toast] [data-close-button] {
+    width: 44px !important;
+    height: 44px !important;
+  }
 }
 
 /* Focus: 2px solid ink. Plain CSS so class merging can never drop it. */

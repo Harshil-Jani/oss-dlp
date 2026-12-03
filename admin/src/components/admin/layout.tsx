@@ -46,7 +46,7 @@ export const Layout = (props: CoreLayoutProps) => {
         <div className="flex flex-1 flex-col">
           <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-3 border-b border-border bg-background px-4 md:px-6">
             <SidebarTrigger className="hidden md:inline-flex" />
-            <img src="/favicon.svg" alt="" className="size-6 md:hidden" />
+            <img src="/brand-icon.svg" alt="" className="size-6 md:hidden" />
             <span className="text-base font-semibold text-foreground md:text-sm md:font-medium md:text-text-secondary">
               {current.label}
             </span>

@@ -175,3 +175,10 @@ def test_reason_needs_ten_characters_and_unlock_returns_access_id(store):
     assert ok.status_code == 200
     last = store.access.rows()[-1]
     assert ok.json()["access_id"] == last["id"] and last["action"] == "vault_unlock"
+
+
+def test_connectors_report_mode_from_config(store, tmp_path):
+    cfg = tmp_path / "ossdlp.yaml"
+    cfg.write_text("mode: alert\ntelegram:\n  mode: auto\n")
+    slack, tg = _app(store, config_path=str(cfg)).get("/api/connectors").json()
+    assert (slack["mode"], tg["mode"]) == ("alert", "auto")

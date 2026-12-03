@@ -24,6 +24,7 @@ type Connector = {
   capabilities: Caps
   last_event_at?: string | null
   findings_count?: number
+  mode?: string | null
   // Slack
   bot_user_id?: string
   admin_user_id?: string
@@ -57,7 +58,13 @@ const actionText = (c: Connector) =>
       ? "Delete the message and post a masked notice in the same chat or topic"
       : c.capabilities.act
 
-const modeText = (c: Connector) => (c.capabilities.act === "none" ? "Alert only" : "Removes high-confidence finds")
+const MODE_TEXT: Record<string, string> = {
+  auto: "Removes high-confidence finds",
+  alert: "Alert only",
+  off: "Off",
+}
+/** From ossdlp.yaml via the API; empty when the server could not read it. */
+const modeText = (c: Connector) => (c.mode ? MODE_TEXT[c.mode] ?? c.mode : "")
 
 const KVLine = ({ label, children }: { label: string; children: ReactNode }) => (
   <div className="grid grid-cols-[140px_1fr] gap-3 py-1.5 text-sm">

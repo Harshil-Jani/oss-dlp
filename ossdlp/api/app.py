@@ -725,13 +725,27 @@ def create_app(deps: ApiDeps) -> FastAPI:
             str(r["tool"]): {"last_event_at": r["last"], "findings_count": r["n"]} for r in rows
         }
 
+    def _modes() -> dict[str, str | None]:
+        """Default mode per connector from ossdlp.yaml (auto | alert | off). None when the
+        config cannot be read, so the UI shows nothing rather than a guess."""
+        out: dict[str, str | None] = {"slack": None, "telegram": None}
+        with contextlib.suppress(Exception):
+            out["slack"] = SlackConfig.load(deps.config_path).mode.value
+        with contextlib.suppress(Exception):
+            from ossdlp.connectors.telegram import TelegramConfig
+
+            out["telegram"] = TelegramConfig.load(deps.config_path).mode.value
+        return out
+
     def _connectors() -> list[dict[str, Any]]:
         act = _activity()
+        modes = _modes()
         out = []
         for c in (_slack_connector(), _telegram_connector()):
             a = act.get(c["id"], {})
             c["last_event_at"] = a.get("last_event_at")
             c["findings_count"] = a.get("findings_count", 0)
+            c["mode"] = modes.get(c["id"])
             out.append(c)
         return out
 

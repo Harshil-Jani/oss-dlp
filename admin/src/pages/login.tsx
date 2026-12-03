@@ -35,7 +35,7 @@ export const LoginPage = () => {
           className="w-full max-w-[400px] rounded-[2px] border border-border bg-white p-8 shadow-none motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1 motion-safe:duration-200"
         >
           <div className="mb-6 flex items-center gap-3">
-            <img src="/favicon.svg" alt="" className="size-8" />
+            <img src="/brand-icon.svg" alt="" className="size-8" />
             <div>
               <h1 className="text-xl font-bold text-foreground">OSS-DLP</h1>
               <p className="text-sm text-text-secondary">Admin console</p>

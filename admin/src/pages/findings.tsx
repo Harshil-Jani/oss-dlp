@@ -119,7 +119,7 @@ export const FindingDetail = ({ r }: { r: RaRecord }) => {
         <div className="pt-4">
           <LinkBase
             to={`/vault?filter=${encodeURIComponent(JSON.stringify({ id: vid }))}`}
-            className="text-sm font-medium text-foreground underline underline-offset-2 hover:no-underline"
+            className="inline-flex min-h-8 items-center text-sm font-medium text-foreground underline underline-offset-2 hover:no-underline max-md:min-h-11"
           >
             View vault entry
           </LinkBase>

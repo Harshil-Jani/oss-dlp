@@ -29,7 +29,7 @@ export function AppSidebar() {
           className="flex items-center gap-2 rounded-[2px] px-1 text-foreground"
           aria-label="OSS-DLP overview"
         >
-          <img src="/favicon.svg" alt="" className="size-6 shrink-0" />
+          <img src="/brand-icon.svg" alt="" className="size-6 shrink-0" />
           <span className="text-[15px] font-bold group-data-[collapsible=icon]:hidden">
             OSS-DLP
           </span>

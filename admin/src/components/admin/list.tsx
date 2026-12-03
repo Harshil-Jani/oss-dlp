@@ -144,7 +144,7 @@ export const ListView = <RecordType extends RaRecord = RaRecord>(
       <FilterContext.Provider value={filters}>
         {title === false ? (
           <div className="mb-3 flex flex-wrap items-end gap-2">
-            <div className="min-w-0 flex-1 md:[&_input[name=q]]:w-72 [&_input[name=q]]:max-md:h-11 [&_form]:items-end">
+            <div className="min-w-0 flex-1 md:[&_input[name=q]]:w-72 [&_input[name=q]]:max-md:h-11 [&_[data-slot=select-trigger]]:max-md:h-11 [&_form]:items-end">
               <FilterForm />
             </div>
             {actions === false ? null : actions}
