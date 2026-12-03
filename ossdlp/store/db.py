@@ -1,11 +1,25 @@
-"""SQLite access. One short-lived connection per operation, so it is safe to call from
-the worker threads that Slack Bolt runs listeners on."""
+"""SQLite access.
+
+Each thread keeps one open connection per database file and reuses it (``connect``), so
+the worker threads of the admin API (FastAPI's threadpool) and of Slack Bolt never share
+a connection, and nothing opens and closes a connection per call.
+
+Why not open one per call: under bursts of browser requests (40 worker threads, several
+DB calls per request) the constant open/close churn hung inside SQLite's open and close
+on this machine (conda Python 3.12 + SQLite 3.51.1, database under ~/Desktop): every
+thread stopped in ``sqlite3.connect`` or ``Connection.close``. Reused per-thread
+connections removed the hang in the same reproduction. Transactions stay short: writers
+use BEGIN IMMEDIATE ... COMMIT, and a transaction left open by an error is rolled back
+when the ``with`` block exits.
+"""
 
 from __future__ import annotations
 
 import os
 import sqlite3
+import threading
 import time
+from collections import OrderedDict
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -13,6 +27,11 @@ from pathlib import Path
 DB_PATH_ENV = "OSSDLP_DB_PATH"
 DEFAULT_DB_PATH = "data/ossdlp.db"
 BUSY_TIMEOUT_MS = 30_000
+# Connections cached per thread (one per database file); the least recently used is closed
+# beyond this. Normal runs touch one file; tests touch many.
+MAX_CONNECTIONS_PER_THREAD = 4
+
+_local = threading.local()
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS vault (
@@ -119,19 +138,64 @@ def default_db_path() -> str:
     return os.environ.get(DB_PATH_ENV, DEFAULT_DB_PATH)
 
 
-@contextmanager
-def connect(path: str) -> Iterator[sqlite3.Connection]:
-    """Open a connection in autocommit mode; callers use explicit BEGIN IMMEDIATE."""
+def _open(path: str) -> sqlite3.Connection:
     if path != ":memory:":
         Path(path).parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(path, isolation_level=None, timeout=BUSY_TIMEOUT_MS / 1000)
-    try:
-        conn.row_factory = sqlite3.Row
-        conn.execute(f"PRAGMA busy_timeout={BUSY_TIMEOUT_MS}")
+    conn.row_factory = sqlite3.Row
+    conn.execute(f"PRAGMA busy_timeout={BUSY_TIMEOUT_MS}")
+    if path != ":memory:":
         _ensure_wal(conn)
+    return conn
+
+
+def _thread_conn(path: str) -> sqlite3.Connection:
+    cache: OrderedDict[str, sqlite3.Connection] | None = getattr(_local, "conns", None)
+    if cache is None:
+        cache = _local.conns = OrderedDict()
+    conn = cache.get(path)
+    if conn is not None:
+        cache.move_to_end(path)
+        return conn
+    conn = _open(path)
+    cache[path] = conn
+    while len(cache) > MAX_CONNECTIONS_PER_THREAD:
+        _, old = cache.popitem(last=False)
+        old.close()
+    return conn
+
+
+def close_thread_connections() -> None:
+    """Close this thread's cached connections (tests, shutdown)."""
+    cache = getattr(_local, "conns", None)
+    while cache:
+        _, conn = cache.popitem()
+        conn.close()
+
+
+@contextmanager
+def connect(path: str) -> Iterator[sqlite3.Connection]:
+    """This thread's connection to ``path`` in autocommit mode; callers use explicit
+    BEGIN IMMEDIATE for writes. ``:memory:`` always gets a fresh private database."""
+    if path == ":memory:":
+        conn = _open(path)
+        try:
+            yield conn
+        finally:
+            conn.close()
+        return
+    depth: dict[str, int] = getattr(_local, "depth", None) or {}
+    _local.depth = depth
+    conn = _thread_conn(path)
+    depth[path] = depth.get(path, 0) + 1
+    try:
         yield conn
     finally:
-        conn.close()
+        depth[path] -= 1
+        if depth[path] == 0 and conn.in_transaction:
+            # A caller raised between BEGIN and COMMIT without rolling back: never hand a
+            # half-done transaction (holding the write lock) to the next request.
+            conn.execute("ROLLBACK")
 
 
 def _ensure_wal(conn: sqlite3.Connection) -> None:
