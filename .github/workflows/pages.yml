@@ -1,0 +1,68 @@
+# Build the website (site/index.html plus the guides in docs/, rendered by
+# scripts/build_site.py) and publish it to the gh-pages branch, which GitHub Pages serves at
+# https://harshil-jani.github.io/oss-dlp/.
+#
+# Published layout: index.html, .nojekyll, assets/brand (four files), assets/demo (mp4 and
+# poster, not the gif), assets/screenshots/*.jpg and docs/*.html. Nothing else.
+name: pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - "docs/**"
+      - "assets/**"
+      - "scripts/build_site.py"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+
+      - name: Build the docs
+        run: uv run --no-project --with markdown==3.11.4 python scripts/build_site.py
+
+      - name: Assemble the site
+        run: |
+          set -eu
+          rm -rf _site
+          mkdir -p _site/assets/brand _site/assets/demo _site/assets/screenshots
+          cp site/index.html _site/
+          touch _site/.nojekyll
+          cp -R site/docs _site/docs
+          cp assets/brand/favicon.svg assets/brand/favicon-32.png assets/brand/icon-512.png \
+             assets/brand/social-card.png _site/assets/brand/
+          cp assets/demo/end-to-end.mp4 assets/demo/end-to-end-poster.jpg _site/assets/demo/
+          cp assets/screenshots/*.jpg _site/assets/screenshots/
+          find _site -type f | sort
+
+      - name: Publish to gh-pages
+        run: |
+          set -eu
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch --depth=1 origin gh-pages
+          git worktree add --detach pub FETCH_HEAD
+          cd pub
+          git rm -rq --ignore-unmatch .
+          cp -R ../_site/. .
+          git add -A
+          if git diff --cached --quiet; then
+            echo "gh-pages is already up to date"
+            exit 0
+          fi
+          git commit -q -m "Publish site from ${GITHUB_SHA::7}"
+          git push origin HEAD:gh-pages
