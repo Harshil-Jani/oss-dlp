@@ -39,13 +39,19 @@ with the connectors (`--profile admin` for the dashboard alone). It is published
 
 | Screen | What it shows |
 |---|---|
-| Overview | Removed, alerts, vault entries, failed actions; findings per day (last 14 days); counts by type; latest findings; audit chain status. Detections only |
-| Findings | Every removal and alert, masked. Filter by type, channel, user, action, date; search (names too); export CSV |
-| Audit log | Detections only (removals, alerts, failed actions) with detail and fingerprint, audit chain status, export CSV |
-| Vault | Removed originals, metadata only. **Unlock** shows the original once, in the dialog, after you give a reason. **Restore** sends it to its author by DM from the bot after you give a reason |
+| Overview | Pick 7, 14, 30 or 90 days. Findings, removed, alerts, failed actions (each with the change against the previous period of the same length and a Slack / Telegram split) and vault entries; findings per day stacked by connector; connectors at a glance; what leaked by type; recent findings; audit chain status. Days are IST calendar days |
+| Findings | Every removal and alert, masked. Type chips with counts, a tool switch, search (names too), more filters (channel, user, dates), export CSV. Click a row for every field, the full fingerprint and the vault entry |
+| Audit log | Detections only (removals, alerts, failed actions), same chips, audit chain status, export CSV. The row panel has the full detail and fingerprint |
+| Vault | Removed originals, metadata only. **Unlock** shows the original once, for 60 seconds, after you give a reason (10 characters or more) and links to the access log row it wrote. **Restore** sends it to its author by DM from the bot (Slack only) |
 | Access log | Failed logins, lockouts, vault unlocks and restores (actor, reason, time), automatic purges. Its own chain status and CSV export. Successful logins are not recorded |
-| Connectors | Slack: connected or not, workspace, bot and admin user (names), scopes from the manifest (missing ones in red when the installed app lacks them), events, and what the connector can and cannot do |
-| Settings | `ossdlp.yaml` as the connector sees it: channel mode, DMs, admin channel, vault expiry, restore, channel overrides. Read-only in this version |
+| Connectors | One row per connector: connected or not, workspace or bot, mode, last finding. Open a row for what it can and cannot do, users, chats and permissions (missing scopes in red) |
+| Settings | `ossdlp.yaml` as the connector sees it: channel mode, DMs, admin channel, overrides, vault expiry, restore. Read-only in this version |
+
+Every time on screen and in the chart is India Standard Time. On a phone the sidebar becomes a
+bottom bar (Overview, Findings, Audit log, Vault, More) and tables become stacked rows.
+
+Set `OSSDLP_HELP_URL` (for example a `https://wa.me/...` link) to show "Help on WhatsApp" in the
+sidebar. It is hidden when unset.
 
 ## Names instead of Slack ids
 
@@ -108,20 +114,21 @@ GET /api/findings?sort=["id","DESC"]&range=[0,24]&filter={"entity_type":"pan"}
 |---|---|
 | `POST /api/auth/login` `{password}` | Start a session |
 | `POST /api/auth/logout` | End it |
-| `GET /api/auth/me` | Who is signed in |
+| `GET /api/auth/me` | Who is signed in, plus `demo`, `version` and `help_url` |
 | `GET /api/findings`, `GET /api/findings/{id}` | Removals and alerts, with `user_name`, `channel_name`, `workspace_name`. Filters: `entity_type`, `channel`, `user`, `action`, `result`, `date_gte`, `date_lte`, `q` (also matches names) |
 | `GET /api/audit`, `GET /api/audit/{id}` | Detection rows, same filters |
+| `GET /api/findings/facets?filter=...`, `GET /api/audit/facets?filter=...` | `{entity_type: {pan: 2, ...}, tool: {slack: 4, ...}}`. Each facet honours every other filter but not its own |
 | `GET /api/audit/verify` | `{ok, rows, first_bad_id}` for the whole audit chain |
 | `GET /api/audit/export.csv?filter=...` | Streamed CSV of detections, same filters |
 | `GET /api/access`, `GET /api/access/{id}` | Access log. Filters: `action`, `result`, `actor`, `target`, `date_gte`, `date_lte`, `q` |
 | `GET /api/access/verify` | `{ok, rows, first_bad_id}` for the access chain |
 | `GET /api/access/export.csv?filter=...` | CSV of the access log |
 | `GET /api/vault`, `GET /api/vault/{id}` | Metadata: id, created, expires, channel, user, entity types |
-| `POST /api/vault/{id}/unlock` `{reason}` | The original text, once. Audited |
-| `POST /api/vault/{id}/restore` `{reason}` | DM the original to its author. Audited |
-| `GET /api/connectors`, `GET /api/connectors/slack` | Connection status, ids, scopes, events, capabilities |
+| `POST /api/vault/{id}/unlock` `{reason}` | The original text, once, and the `access_id` of the access log row. Reason 10 to 500 characters |
+| `POST /api/vault/{id}/restore` `{reason}` | DM the original to its author; returns `access_id`. Same reason rule |
+| `GET /api/connectors`, `GET /api/connectors/slack` | Connection status, ids, scopes, events, capabilities, `last_event_at` and `findings_count` |
 | `GET /api/config` | Current `ossdlp.yaml`, read-only |
-| `GET /api/stats` | Numbers for the Overview screen |
+| `GET /api/stats?days=14` | Overview numbers for the last `days` (1 to 90) IST days: `totals` (findings = removed + alerted + failed, plus vault entries), `previous` (same numbers for the period before), `by_tool`, `by_day` (removed, alerted, failed, slack, telegram), `by_entity_type`, `latest`, `chain` |
 
 ## Not in this version
 

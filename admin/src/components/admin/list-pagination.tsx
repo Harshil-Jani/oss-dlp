@@ -56,6 +56,7 @@ export const ListPagination = ({
   } = useListPaginationContext();
 
   const pageStart = (page - 1) * perPage + 1;
+  if (!total) return null;
   const pageEnd = hasNextPage ? page * perPage : total;
 
   const boundaryCount = 1;
@@ -106,9 +107,9 @@ export const ListPagination = ({
 
   return (
     <div
-      className={`flex items-center justify-end space-x-2 gap-4 ${className}`}
+      className={cn("mt-3 flex items-center justify-end gap-4 [&_a]:max-md:min-h-11 [&_a]:max-md:min-w-11", className)}
     >
-      <div className="hidden md:flex items-center space-x-2">
+      <div className={cn("hidden items-center space-x-2", (total ?? 0) >= 25 && "md:flex")}>
         <p className="text-sm font-medium">
           <Translate i18nKey="ra.navigation.page_rows_per_page">
             Rows per page
@@ -132,19 +133,10 @@ export const ListPagination = ({
           </SelectContent>
         </Select>
       </div>
-      <div className="text-sm text-muted-foreground">
-        <Translate
-          i18nKey="ra.navigation.page_range_info"
-          options={{
-            offsetBegin: pageStart,
-            offsetEnd: pageEnd,
-            total: total === -1 ? pageEnd : total,
-          }}
-        >
-          {total != null
-            ? `${pageStart}-${pageEnd} of ${total === -1 ? pageEnd : total}`
-            : null}
-        </Translate>
+      <div className="text-sm tabular-nums text-text-secondary">
+        {total != null && total > 0
+          ? `${pageStart} to ${pageEnd} of ${total === -1 ? pageEnd : total}`
+          : null}
       </div>
       <Pagination className="-w-full -mx-auto">
         <PaginationContent>

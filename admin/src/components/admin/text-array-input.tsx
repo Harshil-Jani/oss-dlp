@@ -132,7 +132,7 @@ export const TextArrayInput = (props: TextArrayInputProps) => {
               <Badge key={`${value}-${index}`} variant="outline">
                 {value}
                 <button
-                  className="ml-1 cursor-pointer rounded-full outline-none ring-offset-background focus:ring-2 focus:ring-ring focus:ring-offset-2"
+                  className="ml-1 cursor-pointer rounded-[2px] outline-none ring-offset-background focus:ring-2 focus:ring-ring focus:ring-offset-2"
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
                       handleRemoveValue(index);

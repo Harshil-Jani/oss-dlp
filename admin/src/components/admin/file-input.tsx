@@ -342,7 +342,7 @@ export const FileInputPreview = (props: FileInputPreviewProps) => {
         type="button"
         variant="ghost"
         size="icon"
-        className="h-6 w-6 rounded-full shadow-sm cursor-pointer"
+        className="h-6 w-6 rounded-[2px] shadow-sm cursor-pointer"
         onClick={onRemove}
         aria-label={translate("ra.action.delete")}
         title={translate("ra.action.delete")}

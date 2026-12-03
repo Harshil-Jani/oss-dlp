@@ -16,7 +16,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 
 export type UserMenuProps = {
@@ -51,15 +50,13 @@ export function UserMenu({ children }: UserMenuProps) {
         <DropdownMenuTrigger
           render={
             <Button
-              variant="ghost"
-              className="relative h-8 w-8 ml-2 rounded-full"
+              variant="outline"
+              aria-label="Account menu"
+              className="ml-1 size-7 rounded-[2px] p-0 text-xs font-semibold"
             />
           }
         >
-          <Avatar className="h-8 w-8">
-            <AvatarImage src={identity?.avatar} role="presentation" />
-            <AvatarFallback>{identity?.fullName?.charAt(0)}</AvatarFallback>
-          </Avatar>
+          {identity?.fullName?.charAt(0) ?? "A"}
         </DropdownMenuTrigger>
         <DropdownMenuContent className="w-56" align="end">
           <DropdownMenuGroup>

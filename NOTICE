@@ -29,3 +29,7 @@ This product includes detection patterns adapted from gitleaks
 Adapted rules: aws-access-token, github-pat, github-oauth, github-fine-grained-pat,
 stripe-access-token, slack-bot-token, slack-user-token, private-key, jwt
 (see ossdlp/scanner/secrets.py).
+
+The Slack and Telegram marks in admin/src/assets/tools/ come from Simple Icons
+(https://github.com/simple-icons/simple-icons, release 13.21.0, CC0 1.0). They are
+trademarks of their respective owners and are used only to identify the integration.

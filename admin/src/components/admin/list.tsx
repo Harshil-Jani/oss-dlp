@@ -142,19 +142,30 @@ export const ListView = <RecordType extends RaRecord = RaRecord>(
       )}
 
       <FilterContext.Provider value={filters}>
-        <div className="flex justify-between items-start flex-wrap gap-2 my-2">
-          <h2 className="text-2xl font-bold tracking-tight mb-2">
-            {finalTitle}
-          </h2>
-          {actions ?? (
-            <div className="flex items-center gap-2">
-              {filters && filters.length > 0 ? <FilterButton /> : null}
-              {hasCreate ? <CreateButton /> : null}
-              {<ExportButton />}
+        {title === false ? (
+          <div className="mb-3 flex flex-wrap items-end gap-2">
+            <div className="min-w-0 flex-1 md:[&_input[name=q]]:w-72 [&_input[name=q]]:max-md:h-11 [&_form]:items-end">
+              <FilterForm />
             </div>
-          )}
-        </div>
-        <FilterForm />
+            {actions === false ? null : actions}
+          </div>
+        ) : (
+          <>
+            <div className="flex justify-between items-start flex-wrap gap-2 my-2">
+              <h2 className="text-2xl font-bold tracking-tight mb-2">
+                {finalTitle}
+              </h2>
+              {actions ?? (
+                <div className="flex items-center gap-2">
+                  {filters && filters.length > 0 ? <FilterButton /> : null}
+                  {hasCreate ? <CreateButton /> : null}
+                  {<ExportButton />}
+                </div>
+              )}
+            </div>
+            <FilterForm />
+          </>
+        )}
 
         <div className={cn("my-2", props.className)}>{children}</div>
         {pagination}

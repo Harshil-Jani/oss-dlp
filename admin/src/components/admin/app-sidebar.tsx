@@ -1,178 +1,92 @@
-import { createElement } from "react";
-import {
-  useCanAccess,
-  useCreatePath,
-  useGetResourceLabel,
-  useHasDashboard,
-  useResourceDefinitions,
-  useTranslate,
-  LinkBase,
-  useMatch,
-} from "ra-core";
+import { LinkBase, useMatch } from "ra-core";
+import { MessageCircle } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
+  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  useSidebar,
 } from "@/components/ui/sidebar";
-import { Skeleton } from "@/components/ui/skeleton";
-import { House, List, Settings } from "lucide-react";
+import { DemoTag, useMeta } from "@/components/common";
+import { NAV, type NavItem } from "@/lib/nav";
 
 /**
- * Navigation sidebar displaying menu items, allowing users to navigate between different sections of the application.
- *
- * The sidebar can collapse to an icon-only view and renders as a collapsible drawer on mobile devices.
- * It automatically includes links to the dashboard (if defined) and all list views defined in Resource components.
- *
- * Included in the default Layout component
- *
- * @see {@link https://marmelab.com/shadcn-admin-kit/docs/appsidebar AppSidebar documentation}
- * @see {@link https://ui.shadcn.com/docs/components/sidebar shadcn/ui Sidebar component}
- * @see layout.tsx
+ * Flat sidebar (right border, no shadow), grouped as Monitor, Evidence and Setup.
+ * Phones use the bottom bar in layout.tsx instead.
  */
 export function AppSidebar() {
-  const hasDashboard = useHasDashboard();
-  const resources = useResourceDefinitions();
-  const { openMobile, setOpenMobile } = useSidebar();
-  const handleClick = () => {
-    if (openMobile) {
-      setOpenMobile(false);
-    }
-  };
+  const meta = useMeta();
   return (
-    <Sidebar variant="floating" collapsible="icon">
-      <SidebarHeader>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              render={<LinkBase to="/" />}
-              className="data-[slot=sidebar-menu-button]:!p-1.5"
-            >
-              <img src="/favicon.svg" alt="" className="!size-6" />
-              <span className="text-base font-bold">OSS-DLP</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
+    <Sidebar variant="sidebar" collapsible="icon" className="border-r border-sidebar-border">
+      <SidebarHeader className="h-14 justify-center border-b border-sidebar-border px-3">
+        <LinkBase
+          to="/"
+          className="flex items-center gap-2 rounded-[2px] px-1 text-foreground"
+          aria-label="OSS-DLP overview"
+        >
+          <img src="/favicon.svg" alt="" className="size-6 shrink-0" />
+          <span className="text-[15px] font-bold group-data-[collapsible=icon]:hidden">
+            OSS-DLP
+          </span>
+          {meta.demo ? (
+            <span className="ml-auto group-data-[collapsible=icon]:hidden">
+              <DemoTag />
+            </span>
+          ) : null}
+        </LinkBase>
       </SidebarHeader>
-      <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {hasDashboard ? (
-                <DashboardMenuItem onClick={handleClick} />
-              ) : null}
-              {Object.keys(resources)
-                .filter((name) => resources[name].hasList)
-                .map((name) => (
-                  <ResourceMenuItem
-                    key={name}
-                    name={name}
-                    onClick={handleClick}
-                  />
+      <SidebarContent className="pt-2">
+        {NAV.map((g) => (
+          <SidebarGroup key={g.group} className="py-1">
+            <SidebarGroupLabel className="h-7 text-xs font-medium text-muted-foreground">
+              {g.group}
+            </SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {g.items.map((item) => (
+                  <NavMenuItem key={item.to} item={item} />
                 ))}
-              <SettingsMenuItem onClick={handleClick} />
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        ))}
       </SidebarContent>
-      <SidebarFooter />
+      <SidebarFooter className="gap-1 border-t border-sidebar-border px-4 py-3 text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">
+        {meta.help_url ? (
+          <a
+            href={meta.help_url}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-2 rounded-[2px] py-1 text-[13px] font-medium text-text-secondary hover:text-foreground"
+          >
+            <MessageCircle className="size-4" strokeWidth={1.75} />
+            Help on WhatsApp
+          </a>
+        ) : null}
+        {meta.version ? <span>Version {meta.version}</span> : null}
+      </SidebarFooter>
     </Sidebar>
   );
 }
 
-const SettingsMenuItem = ({ onClick }: { onClick?: () => void }) => {
-  const match = useMatch({ path: "/settings", end: true });
+const NavMenuItem = ({ item }: { item: NavItem }) => {
+  const match = useMatch({ path: item.to, end: item.end ?? false });
+  const Icon = item.icon;
   return (
     <SidebarMenuItem>
       <SidebarMenuButton
-        render={<LinkBase to="/settings" onClick={onClick} />}
+        render={<LinkBase to={item.to} state={{ _scrollToTop: true }} />}
         isActive={!!match}
+        tooltip={item.label}
+        className="h-9"
       >
-        <Settings />
-        Settings
-      </SidebarMenuButton>
-    </SidebarMenuItem>
-  );
-};
-
-/**
- * Menu item for the dashboard link in the sidebar.
- *
- * This component renders a sidebar menu item that links to the dashboard page.
- * It displays as active when the user is on the dashboard route.
- *
- * @example
- * <DashboardMenuItem onClick={handleClick} />
- */
-export const DashboardMenuItem = ({ onClick }: { onClick?: () => void }) => {
-  const translate = useTranslate();
-  const label = translate("ossdlp.overview", { _: "Overview" });
-  const match = useMatch({ path: "/", end: true });
-  return (
-    <SidebarMenuItem>
-      <SidebarMenuButton
-        render={<LinkBase to="/" onClick={onClick} />}
-        isActive={!!match}
-      >
-        <House />
-        {label}
-      </SidebarMenuButton>
-    </SidebarMenuItem>
-  );
-};
-
-/**
- * Menu item for a resource link in the sidebar.
- *
- * This component renders a sidebar menu item that links to a resource's list view.
- * It checks permissions using canAccess and displays as active when the user is viewing that resource.
- * The component icon and label are derived from the resource definition.
- *
- * @example
- * <ResourceMenuItem key={name} name="posts" onClick={handleClick} />
- */
-export const ResourceMenuItem = ({
-  name,
-  onClick,
-}: {
-  name: string;
-  onClick?: () => void;
-}) => {
-  const { canAccess, isPending } = useCanAccess({
-    resource: name,
-    action: "list",
-  });
-  const resources = useResourceDefinitions();
-  const getResourceLabel = useGetResourceLabel();
-  const createPath = useCreatePath();
-  const to = createPath({
-    resource: name,
-    type: "list",
-  });
-  const match = useMatch({ path: to, end: false });
-
-  if (isPending) {
-    return <Skeleton className="h-8 w-full" />;
-  }
-
-  if (!resources || !resources[name] || !canAccess) return null;
-
-  return (
-    <SidebarMenuItem>
-      <SidebarMenuButton
-        render={
-          <LinkBase to={to} state={{ _scrollToTop: true }} onClick={onClick} />
-        }
-        isActive={!!match}
-      >
-        {resources[name].icon ? createElement(resources[name].icon) : <List />}
-        {getResourceLabel(name, 2)}
+        <Icon strokeWidth={1.75} />
+        <span>{item.label}</span>
       </SidebarMenuButton>
     </SidebarMenuItem>
   );

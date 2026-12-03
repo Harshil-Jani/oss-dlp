@@ -252,7 +252,7 @@ export const AutocompleteInput = (
                   variant="ghost"
                   size="sm"
                   onClick={handleReset}
-                  className="absolute right-7 top-1/2 -translate-y-1/2 h-6 w-6 rounded-full p-0 text-muted-foreground"
+                  className="absolute right-7 top-1/2 -translate-y-1/2 h-6 w-6 rounded-[2px] p-0 text-muted-foreground"
                   aria-label={translate("ra.action.clear_input_value", {
                     _: "Clear value",
                   })}

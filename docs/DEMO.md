@@ -33,7 +33,8 @@ API still runs and `/` says how to build it.
   URL, JWT, PAN, Aadhaar, card number. Removals, alerts, and two failed deletes.
 - Vault entries with fake originals, an access log with three unlocks (with reasons) and one
   failed login, and the hourly purge.
-- A yellow **Demo data** banner on every page, and connectors marked **Demo**.
+- A blue **Demo data** strip on every page (and on the sign-in card), a **Demo data** tag next to
+  the logo, and `# DEMO DATA` as the first line of every CSV export.
 
 ## Everything is fake
 

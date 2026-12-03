@@ -190,7 +190,7 @@ export const FilterFormInput = (inProps: FilterFormInputProps) => {
           type="button"
           variant="ghost"
           size="sm"
-          className="hide-filter h-9 w-9 cursor-pointer mt-auto"
+          className="hide-filter h-9 w-9 cursor-pointer mt-auto max-md:size-11"
           onClick={handleHide}
           data-key={filterElement.props.source}
           title={translate("ra.action.remove_filter")}
@@ -338,7 +338,7 @@ export const FilterButton = (props: FilterButtonProps) => {
             />
           }
         >
-          <Filter className="h-4 w-4" />
+          <Filter className="h-4 w-4" strokeWidth={1.75} />
           {translate("ra.action.add_filter")}
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-56">
@@ -482,7 +482,7 @@ export const FilterButtonMenuItem = React.forwardRef<
   return (
     <div
       className={cn(
-        "new-filter-item flex items-center px-2 py-1.5 text-sm cursor-pointer hover:bg-accent rounded-sm",
+        "new-filter-item flex min-h-8 items-center px-2 py-1.5 text-sm cursor-pointer hover:bg-accent rounded-[2px] max-md:min-h-11",
         filter.props.disabled && "opacity-50 cursor-not-allowed",
       )}
       data-key={filter.props.source}
@@ -494,16 +494,14 @@ export const FilterButtonMenuItem = React.forwardRef<
       role="menuitemcheckbox"
       aria-checked={displayed}
     >
-      <div className="flex items-center justify-center w-4 h-4 mr-2">
-        {displayed && <Check className="h-3 w-3" />}
-      </div>
-      <div>
+      <div className="flex-1">
         <FieldTitle
           label={filter.props.label}
           source={filter.props.source}
           resource={resource}
         />
       </div>
+      {displayed && <Check className="ml-2 h-3.5 w-3.5" />}
     </div>
   );
 });

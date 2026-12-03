@@ -54,7 +54,7 @@ const AdminUI = (props: CoreAdminUIProps) => {
   }, [disableTelemetry]);
 
   return (
-    <ThemeProvider defaultTheme="light">
+    <ThemeProvider defaultTheme="light" storageKey="ossdlp-theme-v2">
       <CoreAdminUI
         disableTelemetry // Disable telemetry in CoreAdminUI to avoid double logging
         {...rest}

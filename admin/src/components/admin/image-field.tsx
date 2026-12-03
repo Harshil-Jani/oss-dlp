@@ -16,9 +16,9 @@ import type { FieldProps } from "@/lib/field.type";
  *
  * <ImageField
  *     source="avatar_url"
- *     className="[&_img]:w-8 [&_img]:h-8 [&_img]:rounded-full"
+ *     className="[&_img]:w-8 [&_img]:h-8 [&_img]:rounded-[2px]"
  *     empty={
- *         <div className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center">
+ *         <div className="w-8 h-8 rounded-[2px] bg-gray-200 flex items-center justify-center">
  *           👤
  *         </div>
  *     }

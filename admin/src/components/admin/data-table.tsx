@@ -27,8 +27,11 @@ import {
   useTranslate,
   useTranslateLabel,
   useNavigate,
+  useListContext,
 } from "ra-core";
-import { ArrowDownAZ, ArrowUpZA } from "lucide-react";
+import { ArrowDown, ArrowUp } from "lucide-react";
+import { InlineError } from "@/components/common";
+import { Skeleton } from "@/components/ui/skeleton";
 import get from "lodash/get";
 import { cn } from "@/lib/utils";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -40,7 +43,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Tooltip,
@@ -95,8 +97,11 @@ export function DataTable<RecordType extends RaRecord = RaRecord>(
     rowClassName,
     bulkActionButtons = defaultBulkActionButtons,
     bulkActionsToolbar,
+    mobileRow,
+    errorTitle = "Could not load this list",
     ...rest
   } = props;
+  const { error, refetch } = useListContext();
   const hasBulkActions = !!bulkActionsToolbar || bulkActionButtons !== false;
   const resourceFromContext = useResourceContext(props);
   const storeKey = props.storeKey || `${resourceFromContext}.datatable`;
@@ -105,14 +110,28 @@ export function DataTable<RecordType extends RaRecord = RaRecord>(
     ? reorderChildren(children, columnRanks)
     : children;
 
+  // A failed first load is neither pending nor empty: show the error, never "no results".
+  if (error) {
+    return <InlineError title={errorTitle} error={error} onRetry={() => refetch()} />;
+  }
+
   return (
     <DataTableBase<RecordType>
       hasBulkActions={hasBulkActions}
-      loading={null}
+      loading={<DataTableLoading>{columns}</DataTableLoading>}
       empty={<DataTableEmpty />}
       {...rest}
     >
-      <div className={cn("rounded-md border", className)}>
+      {mobileRow ? (
+        <DataTableMobile<RecordType> render={mobileRow} />
+      ) : null}
+      <div
+        className={cn(
+          "rounded-[2px] border border-border",
+          mobileRow && "hidden md:block",
+          className,
+        )}
+      >
         <Table>
           <DataTableRenderContext.Provider value="header">
             <DataTableHead>{columns}</DataTableHead>
@@ -138,6 +157,81 @@ export function DataTable<RecordType extends RaRecord = RaRecord>(
 }
 
 DataTable.Col = DataTableColumn;
+
+/** Real header plus 8 skeleton rows of 44 px while the first page loads. */
+const DataTableLoading = ({ children }: { children: ReactNode }) => {
+  const labels = Children.toArray(children)
+    .filter(isValidElement)
+    .map((c) => (c.props as { label?: ReactNode }).label);
+  return (
+    <div
+      aria-busy="true"
+      aria-label="Loading"
+      className="overflow-hidden rounded-[2px] border border-border"
+    >
+      <div className="hidden md:block">
+        <Table>
+          <TableHeader>
+            <TableRow className="hover:bg-transparent">
+              {labels.map((l, i) => (
+                <TableHead key={i}>{typeof l === "string" ? l : null}</TableHead>
+              ))}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {Array.from({ length: 8 }, (_, r) => (
+              <TableRow key={r} className="hover:bg-transparent">
+                {labels.map((_, i) => (
+                  <TableCell key={i}>
+                    <Skeleton
+                      className="h-3 rounded-[2px]"
+                      style={{ width: `${40 + ((r * 7 + i * 13) % 50)}%` }}
+                    />
+                  </TableCell>
+                ))}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+      <div className="md:hidden">
+        {Array.from({ length: 6 }, (_, r) => (
+          <div key={r} className="space-y-2 border-b border-border px-4 py-3 last:border-0">
+            <Skeleton className="h-3 w-1/2 rounded-[2px]" />
+            <Skeleton className="h-3 w-4/5 rounded-[2px]" />
+            <Skeleton className="h-3 w-2/3 rounded-[2px]" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+/** Below 768 px each record is a stacked row, not a table row. */
+const DataTableMobile = <RecordType extends RaRecord = RaRecord>({
+  render,
+}: {
+  render: (record: RecordType, open: () => void) => ReactNode;
+}) => {
+  const data = useDataTableDataContext() as RecordType[] | undefined;
+  const { rowClick } = useDataTableCallbacksContext();
+  const resource = useResourceContext();
+  return (
+    <ul className="rounded-[2px] border border-border md:hidden">
+      {data?.map((record, i) => (
+        <li key={record.id ?? i} className="border-b border-border last:border-0">
+          <RecordContextProvider value={record}>
+            {render(record, () => {
+              if (typeof rowClick === "function") {
+                void rowClick(record.id, resource ?? "", record);
+              }
+            })}
+          </RecordContextProvider>
+        </li>
+      ))}
+    </ul>
+  );
+};
 DataTable.NumberCol = DataTableNumberColumn;
 
 const DataTableHead = ({ children }: { children: ReactNode }) => {
@@ -262,11 +356,24 @@ const DataTableRow = ({
     });
   }, [record, resource, rowClick, navigate, getPathForRecord]);
 
+  const clickable = rowClick !== false && rowClick !== undefined;
   return (
     <TableRow
       key={record.id}
       onClick={handleClick}
-      className={cn(rowClick !== false && "cursor-pointer", className)}
+      tabIndex={clickable ? 0 : undefined}
+      onKeyDown={
+        clickable
+          ? (e) => {
+              if (e.key === "Enter" && e.target === e.currentTarget) void handleClick();
+            }
+          : undefined
+      }
+      className={cn(
+        clickable &&
+          "cursor-pointer focus-ring-inset",
+        className,
+      )}
     >
       {hasBulkActions ? (
         <TableCell className="flex w-8" onClick={handleToggle}>
@@ -287,8 +394,8 @@ const isPromise = (value: any): value is Promise<any> =>
 
 const DataTableEmpty = () => {
   return (
-    <Alert>
-      <AlertDescription>No results found.</AlertDescription>
+    <Alert className="rounded-[2px]">
+      <AlertDescription>Nothing to show.</AlertDescription>
     </Alert>
   );
 };
@@ -301,6 +408,10 @@ export interface DataTableProps<
   rowClassName?: (record: RecordType) => string | undefined;
   bulkActionButtons?: ReactNode;
   bulkActionsToolbar?: ReactNode;
+  /** Phone layout: one stacked row per record. `open` runs rowClick. */
+  mobileRow?: (record: RecordType, open: () => void) => ReactNode;
+  /** Title of the inline error box when the list fails to load. */
+  errorTitle?: string;
 }
 
 export function DataTableColumn<
@@ -383,28 +494,27 @@ function DataTableHeadCell<
           <Tooltip>
             <TooltipTrigger
               render={
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="-ml-3 -mr-3 h-8 data-[state=open]:bg-accent cursor-pointer"
+                <button
+                  type="button"
+                  className="group/sort -mx-1 inline-flex h-8 cursor-pointer items-center gap-1 rounded-[2px] px-1 text-xs font-medium text-muted-foreground hover:text-foreground"
                   data-field={source}
                   onClick={handleSort}
                 />
               }
             >
-              {headerClassName?.includes("text-right") ? null : (
-                <FieldTitle label={label} source={source} resource={resource} />
-              )}
+              <FieldTitle label={label} source={source} resource={resource} />
               {sort.field === source ? (
                 sort.order === "ASC" ? (
-                  <ArrowDownAZ className="ml-2 h-6 w-6" />
+                  <ArrowUp className="size-3.5" strokeWidth={1.75} />
                 ) : (
-                  <ArrowUpZA className="ml-2 h-6 w-6" />
+                  <ArrowDown className="size-3.5" strokeWidth={1.75} />
                 )
-              ) : null}
-              {headerClassName?.includes("text-right") ? (
-                <FieldTitle label={label} source={source} resource={resource} />
-              ) : null}
+              ) : (
+                <ArrowDown
+                  className="size-3.5 opacity-0 group-hover/sort:opacity-60"
+                  strokeWidth={1.75}
+                />
+              )}
             </TooltipTrigger>
             <TooltipContent>
               <p>{sortLabel}</p>
@@ -450,7 +560,6 @@ function DataTableCell<
   return (
     <TableCell
       className={cn(
-        "py-1",
         className,
         cellClassName,
         record && conditionalClassName?.(record),

@@ -34,14 +34,23 @@ export async function apiPost<T>(path: string, body: unknown): Promise<T> {
   return json as T
 }
 
+export const REASON_MIN = 10
+
+/** Message for a failed write (shown under a form field). Never used for page loads. */
 export function errorMessage(e: unknown): string {
   if (e instanceof HttpError) {
     const detail = (e.body as { detail?: unknown } | undefined)?.detail
-    if (typeof detail === "string") return detail
-    if (Array.isArray(detail)) return "Please give a reason (at least 3 characters)."
-    return e.message
+    if (typeof detail === "string") return detail.charAt(0).toUpperCase() + detail.slice(1) + "."
+    if (Array.isArray(detail)) return `Give a reason of at least ${REASON_MIN} characters.`
+    return `The server returned an error (${e.status}).`
   }
   return e instanceof Error ? e.message : String(e)
+}
+
+export function httpStatus(e: unknown): number | undefined {
+  if (e instanceof HttpError) return e.status
+  const s = (e as { status?: unknown } | null)?.status
+  return typeof s === "number" ? s : undefined
 }
 
 export const authProvider: AuthProvider = {
@@ -90,15 +99,58 @@ export const ENTITY_LABELS: Record<string, string> = {
 
 export const entityLabel = (t?: string | null) => (t ? ENTITY_LABELS[t] ?? t : "")
 
-export function formatTs(ts?: string | null): string {
+export const TZ = "Asia/Kolkata"
+
+const istDate = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: TZ })
+const istTime = (d: Date) =>
+  d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: TZ })
+
+/** "03 Dec 2026, 03:36 IST", or "Today, 03:36 IST". Every time on screen is IST. */
+export function formatTs(ts?: string | null, { relativeDay = true } = {}): string {
   if (!ts) return ""
   const d = new Date(ts)
   if (Number.isNaN(d.getTime())) return ts
-  return d.toLocaleString(undefined, {
-    year: "numeric",
+  if (relativeDay && istDate(d) === istDate(new Date())) return `Today, ${istTime(d)} IST`
+  const day = d.toLocaleDateString("en-IN", {
+    day: "2-digit",
     month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
+    year: "numeric",
+    timeZone: TZ,
   })
+  return `${day}, ${istTime(d)} IST`
 }
+
+/** "2026-12-02" (an IST calendar day from the API) -> "2 Dec". */
+export function formatDay(day: string): string {
+  const [y, m, dd] = day.split("-").map(Number)
+  const d = new Date(Date.UTC(y, m - 1, dd))
+  return d.toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" })
+}
+
+/** "12 min ago", "3 h ago", "2 days ago". */
+export function relTime(ts?: string | null): string {
+  if (!ts) return ""
+  const d = new Date(ts)
+  const s = Math.max(0, (Date.now() - d.getTime()) / 1000)
+  if (s < 60) return "just now"
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`
+  if (s < 86400) return `${Math.floor(s / 3600)} h ago`
+  const days = Math.floor(s / 86400)
+  return days === 1 ? "1 day ago" : `${days} days ago`
+}
+
+export const toolLabel = (t?: string | null) =>
+  t === "slack" ? "Slack" : t === "telegram" ? "Telegram" : t ? t.charAt(0).toUpperCase() + t.slice(1) : ""
+
+/** Groups for the type chips and the "What leaked" list. */
+export const SECRET_TYPES = [
+  "aws_access_key_id",
+  "aws_secret_access_key",
+  "github_token",
+  "stripe_key",
+  "slack_token",
+  "private_key",
+  "db_connection_url",
+  "jwt",
+]
+export const ID_TYPES = ["aadhaar", "pan", "card_number"]
