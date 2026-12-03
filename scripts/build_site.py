@@ -126,6 +126,13 @@ class SiteTree(Treeprocessor):
                 longest = max(len("".join(tr.itertext()).strip()) for tr in el.iter("tr"))
                 # Many columns and long rows: keep a readable width and scroll on phones.
                 wide = cols >= 3 and longest >= 70
+                labels = ["".join(th.itertext()).strip() for th in el.findall("thead/tr/th")]
+                if labels:
+                    # Phones show wide tables as stacked cards; each cell names its column.
+                    for tr in el.findall("tbody/tr"):
+                        for j, td in enumerate(tr):
+                            if j < len(labels) and labels[j]:
+                                td.set("data-label", labels[j])
                 wrap = etree.Element("div", {"class": "table-wrap" + (" wide" if wide else "")})
                 parent = parents[el]
                 i = list(parent).index(el)
@@ -181,8 +188,8 @@ class SiteExtension(Extension):
 
 # --- rendering ------------------------------------------------------------------------
 
-def render(page: Page, links: list) -> tuple[str, str, set[str]]:
-    """Return (title, body html, heading ids) for one page."""
+def render(page: Page, links: list) -> tuple[str, str, set[str], str]:
+    """Return (title, body html, heading ids, "on this page" rail html) for one page."""
     text = (ROOT / page.src).read_text(encoding="utf-8")
     m = re.search(r"^# (.+)$", text, re.M)
     if not m:
@@ -209,6 +216,7 @@ def render(page: Page, links: list) -> tuple[str, str, set[str]]:
     )
     body = md.convert(text)
     ids = set(re.findall(r'\sid="([^"]+)"', body))
+    sections = h2_entries(md.toc_tokens)
     # The page title needs no "link to this section" mark.
     body = re.sub(r'(<h1 [^>]*>.*?)<a class="headerlink"[^>]*>#</a>(</h1>)', r"\1\2", body, count=1)
     body = keep_short_code_together(body)
@@ -216,9 +224,31 @@ def render(page: Page, links: list) -> tuple[str, str, set[str]]:
     body = body.replace(
         "<pre><code",
         '<div class="codebox"><button class="copy" type="button" '
-        'aria-label="Copy code">Copy</button><pre><code',
+        'aria-live="polite">Copy</button><pre><code',
     ).replace("</code></pre>", "</code></pre></div>")
-    return title, body, ids
+    rail = ""
+    if len(sections) >= 2:
+        items = "\n".join(f'<li><a href="#{i}">{n}</a></li>' for i, n in sections)
+        rail = (f'<aside class="toc" aria-label="On this page">\n<div class="label">On this page'
+                f'</div>\n<ul>\n{items}\n</ul>\n</aside>')
+        otp = (f'<details class="otp">\n<summary>On this page ({len(sections)} sections)</summary>'
+               f'\n<ul>\n{items}\n</ul>\n</details>')
+        # Below 1200px the list sits after the first paragraph under the title.
+        m = re.search(r"</h1>\s*<p>.*?</p>", body, re.S)
+        if m is None:
+            m = re.search(r"</h1>", body)
+        body = body[: m.end()] + "\n" + otp + body[m.end():]
+    return title, body, ids, rail
+
+
+def h2_entries(tokens: list) -> list[tuple[str, str]]:
+    """(id, escaped name) for every h2, from markdown's toc tokens, in page order."""
+    out = []
+    for t in tokens:
+        if t["level"] == 2:
+            out.append((t["id"], html.escape(html.unescape(t["name"]))))
+        out.extend(h2_entries(t.get("children", [])))
+    return out
 
 
 def keep_short_code_together(body: str) -> str:
@@ -254,7 +284,7 @@ def nav_html(current: str) -> str:
     return "<ul>\n" + "\n".join(items) + "\n</ul>"
 
 
-def page_html(page: Page, title: str, body: str) -> str:
+def page_html(page: Page, title: str, body: str, rail: str = "") -> str:
     i = PAGES.index(page)
     prev_p = PAGES[i - 1] if i > 0 else None
     next_p = PAGES[i + 1] if i + 1 < len(PAGES) else None
@@ -275,6 +305,7 @@ def page_html(page: Page, title: str, body: str) -> str:
         nav=nav,
         current=html.escape(page.nav),
         body=body,
+        rail=rail,
         prevnext="\n".join(pn),
         edit=f"{REPO}/edit/{BRANCH}/{page.src}",
         source=f"{REPO}/blob/{BRANCH}/{page.src}",
@@ -325,7 +356,7 @@ TEMPLATE = """<!doctype html>
   header.top {{ border-bottom: 1px solid var(--line); }}
   header.top .wrap {{ display: flex; align-items: center; justify-content: space-between; height: 60px; }}
   .logo {{ font-weight: 900; font-size: 18px; letter-spacing: 0.2px; color: var(--ink); text-decoration: none; }}
-  header nav a {{ color: var(--muted); text-decoration: none; margin-left: 20px; font-size: 15px; }}
+  header nav a {{ display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); text-decoration: none; margin-left: 20px; font-size: 15px; }}
   header nav a:hover, header nav a[aria-current] {{ color: var(--ink); }}
   .layout {{ display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 56px; padding-top: 40px; padding-bottom: 64px; }}
   .layout > * {{ min-width: 0; }}
@@ -337,11 +368,12 @@ TEMPLATE = """<!doctype html>
   .side li a[aria-current], .mnav li a[aria-current] {{ color: var(--ink); background: var(--soft); font-weight: 500; }}
   .mnav {{ display: none; }}
   article {{ max-width: 760px; min-width: 0; }}
+  article > p, article > ul, article > ol, article > blockquote {{ max-width: 68ch; }}
   h1 {{ font-size: 40px; line-height: 1.15; font-weight: 900; margin: 0 0 20px; }}
   h2 {{ font-size: 26px; line-height: 1.25; font-weight: 700; margin: 44px 0 12px; padding-top: 20px; border-top: 1px solid var(--line); }}
   h3 {{ font-size: 19px; line-height: 1.3; font-weight: 700; margin: 30px 0 8px; }}
   h4 {{ font-size: 17px; font-weight: 700; margin: 24px 0 6px; }}
-  .headerlink {{ margin-left: 8px; color: var(--line); text-decoration: none; font-weight: 400; opacity: 0; }}
+  .headerlink {{ margin-left: 8px; color: var(--muted); text-decoration: none; font-weight: 400; opacity: 0; }}
   h2:hover .headerlink, h3:hover .headerlink, h4:hover .headerlink, .headerlink:focus {{ opacity: 1; }}
   p {{ margin: 0 0 14px; }}
   ul, ol {{ padding-left: 24px; margin: 0 0 14px; }}
@@ -358,14 +390,47 @@ TEMPLATE = """<!doctype html>
   }}
   .nw {{ white-space: nowrap; }}
   pre code {{ background: none; padding: 0; overflow-wrap: normal; }}
-  .codebox {{ position: relative; margin: 16px 0; }}
-  .codebox pre {{ padding-right: 76px; }}
+  /* The Copy button is a tab above the block, so it never covers code. */
+  .codebox {{ margin: 16px 0; display: flex; flex-direction: column; }}
   .copy {{
-    position: absolute; top: 8px; right: 8px; font-family: 'Roboto', sans-serif;
-    font-size: 13px; font-weight: 500; padding: 4px 10px; border: 1px solid var(--line);
-    background: #fff; color: var(--ink); border-radius: 4px; cursor: pointer;
+    position: static; align-self: flex-end; margin: 0 0 -1px; min-height: 32px; padding: 0 12px;
+    font-family: 'Roboto', sans-serif; font-size: 13px; font-weight: 500;
+    border: 1px solid var(--line); border-bottom: 0; border-radius: 6px 6px 0 0;
+    background: var(--soft); color: var(--ink); cursor: pointer;
   }}
-  .copy:hover {{ border-color: var(--ink); }}
+  .copy:hover {{ border-color: var(--ink); border-bottom: 0; }}
+  .codebox pre {{
+    padding-right: 16px; border-top-right-radius: 0;
+    /* Edge shadows that show only when a long line scrolls. */
+    background:
+      linear-gradient(to right, #f5f7f8 30%, rgba(245,247,248,0)) 0 0,
+      linear-gradient(to left, #f5f7f8 30%, rgba(245,247,248,0)) 100% 0,
+      radial-gradient(farthest-side at 0 50%, rgba(31,41,51,.16), rgba(31,41,51,0)) 0 0,
+      radial-gradient(farthest-side at 100% 50%, rgba(31,41,51,.16), rgba(31,41,51,0)) 100% 0,
+      #f5f7f8;
+    background-repeat: no-repeat;
+    background-size: 40px 100%, 40px 100%, 14px 100%, 14px 100%, auto;
+    background-attachment: local, local, scroll, scroll, scroll;
+  }}
+  /* On this page: right rail on wide screens, a fold-out list under the title otherwise. */
+  .toc {{ font-size: 14px; }}
+  .toc .label {{ font-size: 12px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 8px; }}
+  .toc ul, .otp ul {{ list-style: none; padding: 0; margin: 0; }}
+  .toc li, .otp li {{ margin: 0; }}
+  .toc a {{ display: block; padding: 4px 0 4px 12px; border-left: 1px solid var(--line); color: var(--muted); text-decoration: none; }}
+  .toc a:hover {{ color: var(--ink); border-left-color: var(--ink); }}
+  .otp {{ display: none; }}
+  @media (min-width: 1200px) {{
+    .wrap.layout {{ max-width: 1320px; grid-template-columns: 220px minmax(0, 760px) 200px; gap: 48px; }}
+    .toc {{ position: sticky; top: 24px; align-self: start; max-height: calc(100vh - 48px); overflow: auto; }}
+  }}
+  @media (max-width: 1199px) {{
+    .toc {{ display: none; }}
+    .otp {{ display: block; max-width: 68ch; border: 1px solid var(--line); border-radius: 6px; margin: 0 0 24px; }}
+    .otp summary {{ min-height: 44px; display: flex; align-items: center; padding: 0 16px; font-size: 14px; font-weight: 500; cursor: pointer; }}
+    .otp ul {{ padding: 0 16px 12px; }}
+    .otp a {{ display: block; padding: 10px 0; color: var(--ink); text-decoration: none; font-size: 15px; }}
+  }}
   .table-wrap {{
     overflow-x: auto; margin: 16px 0 20px; -webkit-overflow-scrolling: touch;
     /* Edge shadows that show only when there is more table to scroll to. */
@@ -411,11 +476,18 @@ TEMPLATE = """<!doctype html>
     body {{ font-size: 16px; }}
     h1 {{ font-size: 30px; }}
     h2 {{ font-size: 22px; margin-top: 36px; }}
-    .table-wrap.wide table {{ min-width: 640px; }}
-    .codebox {{ display: flex; flex-direction: column; }}
-    .codebox .copy {{ position: static; align-self: flex-end; margin-bottom: 6px; min-height: 32px; }}
-    .codebox pre {{ padding-right: 16px; }}
+    nav a.hide-sm {{ display: none; }}
+    .copy {{ min-height: 44px; min-width: 72px; }}
     th, td {{ padding: 9px 8px; font-size: 14px; }}
+    /* Wide tables become stacked cards; each cell shows its column name. */
+    .table-wrap.wide {{ background: none; overflow: visible; }}
+    .table-wrap.wide thead {{ position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }}
+    .table-wrap.wide tr, .table-wrap.wide td {{ display: block; }}
+    .table-wrap.wide tr {{ padding: 12px 0; border-bottom: 1px solid var(--line); }}
+    .table-wrap.wide td {{ border: 0; padding: 4px 0; font-size: 15px; }}
+    .table-wrap.wide td::before {{ content: attr(data-label); display: block; font-size: 12px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 2px; }}
+    .table-wrap.wide td:first-child {{ font-weight: 700; }}
+    .table-wrap.wide td:first-child::before {{ display: none; }}
     .prevnext {{ grid-template-columns: 1fr; }}
     .prevnext .next {{ grid-column: 1; }}
   }}
@@ -427,6 +499,8 @@ TEMPLATE = """<!doctype html>
   <div class="wrap">
     <a class="logo" href="../">OSS-DLP</a>
     <nav>
+      <a class="hide-sm" href="../#how">How it works</a>
+      <a class="hide-sm" href="../#self-host">Self-host</a>
       <a href="start.html" aria-current="page">Docs</a>
       <a href="https://github.com/Harshil-Jani/oss-dlp">GitHub</a>
     </nav>
@@ -457,6 +531,7 @@ TEMPLATE = """<!doctype html>
       <p class="edit"><a href="{edit}">Edit this page on GitHub</a> &middot; <a href="{source}">View the markdown</a></p>
     </div>
   </main>
+{rail}
 </div>
 
 <footer>
@@ -468,11 +543,22 @@ TEMPLATE = """<!doctype html>
 <script>
   document.querySelectorAll('.codebox .copy').forEach(function (b) {{
     b.addEventListener('click', function () {{
-      var text = b.parentNode.querySelector('pre').innerText.replace(/\\n$/, '');
-      navigator.clipboard.writeText(text).then(function () {{
-        b.textContent = 'Copied';
-        setTimeout(function () {{ b.textContent = 'Copy'; }}, 1500);
-      }});
+      var pre = b.parentNode.querySelector('pre');
+      var text = pre.innerText.replace(/\\n$/, '');
+      var done = function (label) {{
+        b.textContent = label;
+        setTimeout(function () {{ b.textContent = 'Copy'; }}, 2500);
+      }};
+      var fail = function () {{
+        var r = document.createRange();
+        r.selectNodeContents(pre);
+        var sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(r);
+        done('Press Ctrl+C');
+      }};
+      if (!navigator.clipboard) {{ fail(); return; }}
+      navigator.clipboard.writeText(text).then(function () {{ done('Copied'); }}).catch(fail);
     }});
   }});
 </script>
@@ -487,8 +573,8 @@ def main() -> int:
     ids = {}
     try:
         for page in PAGES:
-            title, body, page_ids = render(page, links)
-            rendered[page.slug] = (page, title, body)
+            title, body, page_ids, rail = render(page, links)
+            rendered[page.slug] = (page, title, body, rail)
             ids[page.slug] = page_ids
     except LinkError as e:
         print(f"error: {e}", file=sys.stderr)
@@ -518,8 +604,8 @@ def main() -> int:
     for old in OUT.glob("*.html"):
         if old.name not in keep:
             old.unlink()
-    for slug, (page, title, body) in rendered.items():
-        (OUT / f"{slug}.html").write_text(page_html(page, title, body), encoding="utf-8",
+    for slug, (page, title, body, rail) in rendered.items():
+        (OUT / f"{slug}.html").write_text(page_html(page, title, body, rail), encoding="utf-8",
                                           newline="\n")
     print(f"wrote {len(rendered)} pages to {OUT.relative_to(ROOT)}/")
     return 0
