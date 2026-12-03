@@ -182,3 +182,17 @@ def test_backup_is_a_consistent_copy_while_wal_has_data(tmp_path, monkeypatch, c
 
 def test_backup_missing_db(tmp_path, capsys):
     assert main(["--db", str(tmp_path / "none.db"), "backup", str(tmp_path / "x.db")]) == 1
+
+
+def test_unreadable_config_is_one_line(monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123:dummy")
+    cfg = tmp_path / "ossdlp.yaml"
+    cfg.write_text("mode: auto\n")
+    cfg.chmod(0)
+    try:
+        if os.access(cfg, os.R_OK):  # running as root: permissions do not apply
+            pytest.skip("root can read anything")
+        assert main(["telegram", "--config", str(cfg)]) == 2
+        assert "permission denied" in capsys.readouterr().err
+    finally:
+        cfg.chmod(0o644)

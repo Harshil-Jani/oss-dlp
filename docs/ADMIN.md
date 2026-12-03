@@ -23,8 +23,8 @@ If `OSSDLP_ADMIN_PASSWORD` is not set, `serve` makes a random one for that run a
 once to the terminal. It changes on every restart, so set it in `.env` for anything but a
 quick look.
 
-With Docker, `docker compose up -d` starts the dashboard (add `--profile slack` and/or
-`--profile telegram` for the connectors). It is published on the host's loopback only
+With Docker, `docker compose --profile slack --profile telegram up -d` starts the dashboard
+with the connectors (`--profile admin` for the dashboard alone). It is published on the host's loopback only
 (`127.0.0.1:8787`). For HTTPS behind a reverse proxy, see [DEPLOY.md](DEPLOY.md#5-https-for-the-dashboard-optional).
 
 | Option | Default | What it does |

@@ -16,14 +16,16 @@ else
   vault_key=$(b64url 32)
   hmac_key=$(b64url 32)
   password=$(b64url 18)
-  umask 077
-  awk -v v="$vault_key" -v h="$hmac_key" -v p="$password" '
+  # .env holds the keys: owner-only. (umask in a subshell so it does not leak to
+  # ossdlp.yaml, which the container user, uid 10001, must be able to read.)
+  ( umask 077; awk -v v="$vault_key" -v h="$hmac_key" -v p="$password" '
     /^OSSDLP_VAULT_KEY=$/      { print "OSSDLP_VAULT_KEY=" v; next }
     /^OSSDLP_HMAC_KEY=$/       { print "OSSDLP_HMAC_KEY=" h; next }
     /^OSSDLP_ADMIN_PASSWORD=$/ { print "OSSDLP_ADMIN_PASSWORD=" p; next }
     { print }
-  ' .env.example > .env.tmp
+  ' .env.example > .env.tmp )
   mv .env.tmp .env
+  chmod 600 .env
   echo "wrote .env with a new vault key, HMAC key and admin password."
   echo
   echo "  Admin password: $password"
@@ -36,6 +38,7 @@ if [ -e ossdlp.yaml ]; then
   echo "ossdlp.yaml already exists, left as is."
 else
   cp ossdlp.example.yaml ossdlp.yaml
+  chmod 644 ossdlp.yaml
   echo "wrote ossdlp.yaml from ossdlp.example.yaml (set admin_channel and modes)."
 fi
 

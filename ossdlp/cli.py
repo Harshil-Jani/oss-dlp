@@ -395,6 +395,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     except (KeyConfigError, ConfigError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
+    except PermissionError as e:  # e.g. ossdlp.yaml mounted but not readable by uid 10001
+        print(
+            f"error: cannot read {e.filename}: permission denied. In Docker the container "
+            "runs as uid 10001; make the file readable (chmod 644).",
+            file=sys.stderr,
+        )
+        return 2
     except ValueError as e:  # e.g. OSSDLP_ADMIN_PASSWORD shorter than 12 characters
         if "OSSDLP_" not in str(e):
             raise

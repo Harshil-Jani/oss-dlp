@@ -5,7 +5,7 @@ About 10 minutes on a fresh Ubuntu server. Everything runs from one Docker image
 
 | Part | Compose service | Turn it on with |
 |---|---|---|
-| Admin dashboard | `admin` | always on |
+| Admin dashboard | `admin` | starts with any of `slack`, `telegram`, `proxy`, or `--profile admin` alone |
 | Slack connector | `slack` | `--profile slack` |
 | Telegram connector | `telegram` | `--profile telegram` |
 | HTTPS in front of the admin (Caddy) | `proxy` | `--profile proxy` |
@@ -117,7 +117,7 @@ dlp.example.com {
 ```
 
 Set `OSSDLP_ALLOWED_HOSTS` and `FORWARDED_ALLOW_IPS=*` in `.env` the same way, and
-`docker compose up -d` again.
+`docker compose --profile slack --profile telegram up -d` again.
 
 Why the three settings:
 

@@ -1,9 +1,12 @@
 # OSS-DLP with Docker Compose (v2.24 or newer). Guide: docs/DEPLOY.md
 #
 #   ./scripts/init.sh                                          # once: .env + ossdlp.yaml
-#   docker compose up -d                                       # admin dashboard only
-#   docker compose --profile slack --profile telegram up -d    # plus the connectors you use
+#   docker compose --profile slack --profile telegram up -d    # admin + the connectors you use
+#   docker compose --profile admin up -d                       # admin dashboard only
 #   docker compose --profile demo up                           # fake data, no tokens
+#
+# The admin starts with any of the admin, slack, telegram or proxy profiles, so the demo
+# profile runs the demo alone (no .env or ossdlp.yaml needed for it).
 #
 # Every service runs the same image. Data (SQLite vault, audit and access logs) lives in
 # the named volume "ossdlp-data", shared by all services; SQLite runs in WAL mode with a
@@ -15,7 +18,7 @@ x-ossdlp: &ossdlp
   image: ${OSSDLP_IMAGE:-ghcr.io/harshil-jani/oss-dlp}:${OSSDLP_VERSION:-latest}
   env_file:
     - path: .env
-      required: false # so `docker compose run --rm admin keygen` works before .env exists
+      required: false # a missing .env gives ossdlp's own "is not set" errors
   volumes:
     - ossdlp-data:/data
     - type: bind
@@ -47,6 +50,7 @@ services:
     build:
       context: .
       dockerfile: deploy/Dockerfile
+    profiles: [admin, slack, telegram, proxy]
     command: ["serve", "--host", "0.0.0.0", "--port", "8787"]
     ports:
       - "${OSSDLP_ADMIN_BIND:-127.0.0.1}:${OSSDLP_ADMIN_PORT:-8787}:8787"
