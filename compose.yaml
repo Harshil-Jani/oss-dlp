@@ -14,8 +14,16 @@
 
 name: oss-dlp
 
-x-ossdlp: &ossdlp
+x-image: &image
   image: ${OSSDLP_IMAGE:-ghcr.io/harshil-jani/oss-dlp}:${OSSDLP_VERSION:-latest}
+  # Used only when the image cannot be pulled (for example before a release exists):
+  # compose then builds it from this checkout.
+  build:
+    context: .
+    dockerfile: deploy/Dockerfile
+
+x-ossdlp: &ossdlp
+  <<: *image
   env_file:
     - path: .env
       required: false # a missing .env gives ossdlp's own "is not set" errors
@@ -47,9 +55,6 @@ services:
   # 0.0.0.0 without a firewall: the dashboard holds the vault.
   admin:
     <<: *ossdlp
-    build:
-      context: .
-      dockerfile: deploy/Dockerfile
     profiles: [admin, slack, telegram, proxy]
     command: ["serve", "--host", "0.0.0.0", "--port", "8787"]
     ports:
@@ -67,7 +72,7 @@ services:
 
   # Fake data, no tokens, no password. Own temp store; never touches ossdlp-data or .env.
   demo:
-    image: ${OSSDLP_IMAGE:-ghcr.io/harshil-jani/oss-dlp}:${OSSDLP_VERSION:-latest}
+    <<: *image
     profiles: [demo]
     command: ["demo", "--simulate"]
     ports:
