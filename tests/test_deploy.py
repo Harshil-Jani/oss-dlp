@@ -2,6 +2,7 @@
 healthcheck command, and readable connector errors instead of tracebacks."""
 
 import os
+import sqlite3
 import time
 
 import pytest
@@ -11,6 +12,7 @@ from ossdlp import __version__
 from ossdlp.api import ApiDeps, create_app
 from ossdlp.api.auth import AdminAuth
 from ossdlp.cli import main
+from ossdlp.store import Store
 
 
 def test_api_health_needs_no_login_and_reports_version(store):
@@ -153,3 +155,30 @@ def test_slack_check_tokens_names_the_bad_token():
     with pytest.raises(SystemExit) as e:
         check_tokens(env, client_factory=Client)
     assert "SLACK_APP_TOKEN: invalid_auth" in str(e.value) and "bad" not in str(e.value)
+
+
+def test_backup_is_a_consistent_copy_while_wal_has_data(tmp_path, monkeypatch, capsysbinary):
+    from tests.conftest import HMAC_KEY, VAULT_KEY
+
+    db = str(tmp_path / "live.db")
+    store = Store.open(db, vault_key=VAULT_KEY, hmac_key=HMAC_KEY)
+    for i in range(10):
+        store.audit.record(tool="t", action="alert", result="ok", detail=str(i))
+    vid = store.vault.put("the original", tool="t")
+    # Keep a reader open so the WAL is not checkpointed into the main file.
+    hold = sqlite3.connect(db)
+    hold.execute("BEGIN")
+    hold.execute("SELECT COUNT(*) FROM audit").fetchone()
+    out = tmp_path / "copy.db"
+    assert main(["--db", db, "backup", str(out)]) == 0
+    hold.close()
+    copy = Store.open(str(out), vault_key=VAULT_KEY, hmac_key=HMAC_KEY)
+    assert copy.audit.verify_chain().rows == 10
+    assert copy.vault.unlock(vid, "t", "test").text == "the original"
+
+    assert main(["--db", db, "backup", "-"]) == 0
+    assert capsysbinary.readouterr().out.startswith(b"SQLite format 3")
+
+
+def test_backup_missing_db(tmp_path, capsys):
+    assert main(["--db", str(tmp_path / "none.db"), "backup", str(tmp_path / "x.db")]) == 1

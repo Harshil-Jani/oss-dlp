@@ -13,6 +13,7 @@ ossdlp serve [--host H] [--port P]   admin dashboard + API (default 127.0.0.1:87
 ossdlp slack [--config F]       run the Slack connector (Socket Mode)
 ossdlp telegram [--config F]    run the Telegram connector (long polling)
 ossdlp healthcheck [--heartbeat] container health check (admin HTTP, or connector heartbeat)
+ossdlp backup OUT               consistent copy of the database while it runs ("-" = stdout)
 ossdlp demo [--simulate]        dashboard with fake data on 127.0.0.1:8788, no tokens needed
 """
 
@@ -218,6 +219,48 @@ def _cmd_demo(args: argparse.Namespace) -> int:
     )
 
 
+def _cmd_backup(args: argparse.Namespace) -> int:
+    """Online backup with SQLite's backup API: consistent even while connectors write
+    (copying the .db file alone can miss pages still in the -wal file)."""
+    import os
+    import shutil
+    import sqlite3
+    import tempfile
+
+    src_path = args.db or default_db_path()
+    if not os.path.exists(src_path):
+        print(f"error: no database at {src_path}", file=sys.stderr)
+        return 1
+    fd, tmp = tempfile.mkstemp(suffix=".db")
+    os.close(fd)
+    try:
+        src = sqlite3.connect(f"file:{src_path}?mode=ro", uri=True, timeout=30)
+        dst = sqlite3.connect(tmp)
+        try:
+            src.backup(dst)
+            ok = dst.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        finally:
+            dst.close()
+            src.close()
+        if not ok:
+            print("error: integrity check of the copy failed", file=sys.stderr)
+            return 1
+        if args.out == "-":
+            with open(tmp, "rb") as fh:
+                shutil.copyfileobj(fh, sys.stdout.buffer)
+            sys.stdout.buffer.flush()
+        else:
+            shutil.move(tmp, args.out)
+        print(
+            f"backup ok ({os.path.getsize(args.out) if args.out != '-' else 'stdout'})",
+            file=sys.stderr,
+        )
+        return 0
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+
+
 def _cmd_healthcheck(args: argparse.Namespace) -> int:
     from pathlib import Path
 
@@ -308,6 +351,10 @@ def build_parser() -> argparse.ArgumentParser:
     tg = sub.add_parser("telegram", help="run the Telegram connector")
     tg.add_argument("--config", help="path to ossdlp.yaml (default: $OSSDLP_CONFIG)")
     tg.set_defaults(func=_cmd_telegram)
+
+    bk = sub.add_parser("backup", help="consistent copy of the database while it runs")
+    bk.add_argument("out", help='file to write, or "-" for stdout')
+    bk.set_defaults(func=_cmd_backup)
 
     hc = sub.add_parser("healthcheck", help="container health check")
     hc.add_argument("--auto", action="store_true", help="pick the check from PID 1 (image)")
