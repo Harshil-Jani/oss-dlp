@@ -1,8 +1,10 @@
 # Telegram connector
 
-**Status: live, early release.** Tested against a simulated Telegram Bot API, not yet in a real
-group. In groups where the bot is an admin, it deletes a message that contains a secret or an
-ID number and posts a masked notice in its place.
+**Status: live, early release.** In groups where the bot is an admin, it deletes a message that
+contains a secret or an ID number and posts a masked notice in its place.
+
+Tested in a real Telegram group: the message was deleted and the notice posted. The private note
+to the author only arrives once that person has sent `/start` to the bot.
 
 ## Capabilities
 
@@ -39,7 +41,7 @@ About 10 minutes.
 
 ### 2. Configure
 
-Add a `telegram:` section to `ossdlp.yaml`:
+Edit the `telegram:` section in `ossdlp.yaml` (`init.sh` copies it from the example):
 
 ```yaml
 telegram:
@@ -131,11 +133,10 @@ Low-confidence finds, and every find in an `alert` chat, post only to the admin 
 2. **Needs admin with Delete messages.** Without it, every removal fails and is reported.
 3. **48 hours.** Telegram does not let bots delete messages older than that.
 4. **Groups only.** Private chats between people and channels are not covered.
-5. **Not yet run in a real Telegram group.** Tested against a simulated Bot API.
 
 By design:
 
-- The private note goes only to authors who have started the bot.
+- The private note goes only to authors who have sent `/start` to the bot.
 - Messages from other bots are never seen (Telegram does not deliver them to bots).
 - Restore from the vault is not available for Telegram yet.
 

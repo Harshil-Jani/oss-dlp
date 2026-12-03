@@ -6,6 +6,9 @@ so both can run side by side.
 
 ## Run it
 
+If you set up with Docker ([Start here](START.md)), the dashboard is already running as the
+`admin` service. The steps below are for running it without Docker.
+
 ```bash
 # once: build the UI (needs Node 20.19+ or 22.12+)
 cd admin && npm ci && npm run build && cd ..

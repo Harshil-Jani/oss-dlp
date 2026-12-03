@@ -1,7 +1,10 @@
 # Slack connector
 
-**Status: live, early release (v0). Tested against a simulated Slack, not yet on a real workspace.** Removes secrets and Indian ID numbers from Slack channels right after they
-are posted, and keeps an audit trail.
+**Status: live, early release (v0).** Removes secrets and Indian ID numbers from Slack channels
+right after they are posted, and keeps an audit trail.
+
+Tested on a real free Slack workspace: removal in the installing admin's own DM with a masked
+notice in its place, alert mode, and the bot's private DM to the author.
 
 ## Capabilities
 
@@ -30,18 +33,18 @@ are posted, and keeps an audit trail.
 | Bot | `groups:read` | Show `#name` for private channels the bot is in (`conversations.info`) |
 | User (owner or admin) | `im:read` | Name the admin's DMs ("Your DM (notes to self)", "DM with ...") in the dashboard and in alerts |
 | User (owner or admin) | `mpim:read` | Name the admin's group DMs ("Group DM: ...") |
-
-The last five are display only. Without them (for example before reinstalling the app after
-a manifest update) everything still works and ids are shown instead of names.
 | App-level | `connections:write` | Open the Socket Mode connection (made in app settings, not the manifest) |
+
+The five `:read` scopes are display only. Without them (for example before reinstalling the
+app after a manifest update) everything still works and ids are shown instead of names.
 
 Why a user token? Slack lets a bot token delete only the bot's own messages. A user token can
 delete what that person could delete in Slack, and only owners and admins can delete other
 people's messages. So the app must be installed by an owner or admin, and that person's token
 does the deleting.
 
-Not requested on purpose: `chat:write.public` (the bot must be invited to each channel),
-`users:read`, `channels:read`, and bot DM scopes (`im:history` is a user scope here, so only
+Not requested on purpose: `chat:write.public` (the bot must be invited to each channel) and
+bot DM scopes (`im:history` is a user scope here, so only
 the installing admin's DMs are read, never everyone's).
 
 The user scopes come from the person who clicks Install. `im:history` lets the app read that
@@ -69,16 +72,18 @@ The admin user token can delete messages anywhere that admin can. Keep it secret
 
 ### 3. Configure
 
+From the repo root:
+
 ```bash
-cp .env.example .env
-uv run ossdlp keygen >> .env       # needs uv
-cp ossdlp.example.yaml ossdlp.yaml
+./scripts/init.sh
 ```
 
+`init.sh` writes `.env` with a fresh vault key, HMAC key and admin password (printed once),
+and copies `ossdlp.example.yaml` to `ossdlp.yaml`. It never overwrites an existing file.
+
 1. Paste the three tokens into `.env`.
-2. Delete the empty `OSSDLP_VAULT_KEY=` and `OSSDLP_HMAC_KEY=` lines from `.env`.
-3. Back up `OSSDLP_VAULT_KEY` somewhere safe.
-4. Edit `ossdlp.yaml` (see [Config](#config)).
+2. Back up `OSSDLP_VAULT_KEY` somewhere safe.
+3. Edit `ossdlp.yaml` (see [Config](#config)).
 
 ### 4. Invite the bot and the admin
 
@@ -115,21 +120,17 @@ channel should get a removal notice.
 
 ### Demo on your own: the self-DM test
 
-No channel or second person needed. Works on the Free plan as far as the docs say (not yet
-tried on a real workspace).
+No channel or second person needed. Tested on a free Slack workspace.
 
 1. Install the app as yourself (steps 1 and 2). Your user token now reads your own DMs.
 2. Run OSS-DLP (step 5). `admin_channel` can stay empty for this test.
 3. In Slack, open your own DM (your name in the sidebar, "notes to self").
 4. Paste a fake AWS key: `AKIA` followed by 16 characters from `A-Z` and `2-7`.
 5. Within a second or two:
-   - your message disappears;
-   - in its place, posted as you:
-     ```text
-     [OSS-DLP] Removed: this message contained an AWS key `AKIA****WXYZ`. The original is locked in the vault.
-     ```
-   - the OSS-DLP app sends you a DM (its Messages tab) with what to do, for example deactivate the key in IAM;
-   - `ossdlp audit export` shows a `remove` row with the masked key and `dm` in the detail.
+    - your message disappears;
+    - in its place, posted as you: `` [OSS-DLP] Removed: this message contained an AWS key `AKIA****WXYZ`. The original is locked in the vault. ``
+    - the OSS-DLP app sends you a DM (its Messages tab) with what to do, for example deactivate the key in IAM;
+    - `ossdlp audit export` shows a `remove` row with the masked key and `dm` in the detail.
 
 If nothing happens, check the log for `admin user U...` and that the manifest you installed
 has `user_events: message.im` and the `im:history` user scope. After changing scopes, reinstall
@@ -189,10 +190,8 @@ In an `auto` channel, for a high-confidence match, in this order:
 
 1. **Vault.** The full original message is encrypted (AES-256-GCM) and stored.
 2. **Delete.** The message is deleted with the admin user token.
-3. **Notice.** The bot posts in the same place (same thread for replies):
-   ```text
-   @asha's message was removed: it contained an AWS key `AKIA****WXYZ`.
-   ```
+3. **Notice.** The bot posts a notice in the same place (same thread for replies), for example
+   `` @asha's message was removed: it contained an AWS key `AKIA****WXYZ`. ``
    Only the masked value is shown. The rest of the message is not reposted.
 4. **Private note.** Only the poster sees it. It names what was found, says what to do (for
    example, deactivate the AWS key in IAM and create a new one), and says the original is kept
@@ -207,10 +206,8 @@ is in.
 
 - **The admin's own message, high-confidence match** (`dms: auto`): vault, delete with the admin
   token, then the masked notice is posted in the same conversation **as the admin** (the bot is
-  not in the admin's DMs):
-  ```text
-  [OSS-DLP] Removed: this message contained an AWS key `AKIA****WXYZ`. The original is locked in the vault.
-  ```
+  not in the admin's DMs), for example
+  `` [OSS-DLP] Removed: this message contained an AWS key `AKIA****WXYZ`. The original is locked in the vault. ``
   The bot then DMs the admin the rotate-this-key note. The admin channel, if set, gets a removal
   notice that does not link the conversation. Audit rows are the same as for channels, with `dm`
   in the detail.
@@ -276,8 +273,7 @@ first row that does not match. The table refuses updates and deletes.
 2. **Needs an owner or admin token** to delete other people's messages.
 3. **New messages only.** Messages from before it started are not scanned.
 4. **Channels, the admin's DMs, text only.** DMs the admin is not in are never seen. Other people's DMs to the admin only alert. No files, attachments or canvases.
-5. **DM events over Socket Mode are not yet confirmed.** Slack's docs say Socket Mode payloads are "identical to the typical Events API payloads" but do not mention user event subscriptions directly. The self-DM test settles it.
-6. **Not yet run on a real Slack workspace,** on any plan. Slack's help says admin delete is available on all plans. On Enterprise Grid, Slack can refuse deletes with `enterprise_is_restricted`.
+5. **Tested on a free workspace only.** Paid plans and Enterprise Grid are untested. Slack's help says admin delete is available on all plans. On Enterprise Grid, Slack can refuse deletes with `enterprise_is_restricted`.
 
 Also by design:
 
@@ -289,7 +285,7 @@ Also by design:
 | You see | Cause | Fix |
 |---|---|---|
 | `missing environment variables: ...` | A token is not in the environment | Fill `.env`. Without Docker, run `set -a; source .env; set +a` first |
-| `OSSDLP_VAULT_KEY is not set` | Keys were not generated | Run `uv run ossdlp keygen >> .env`, then delete the empty key lines |
+| `OSSDLP_VAULT_KEY is not set` | Keys were not generated | Run `./scripts/init.sh` on a fresh folder, or add the keys from `ossdlp keygen` |
 | `... is a directory; copy ossdlp.example.yaml to ossdlp.yaml` | Docker made a folder because `ossdlp.yaml` was missing | Delete the folder, then `cp ossdlp.example.yaml ossdlp.yaml` |
 | Admin channel says `cant_delete_message` | The token's user cannot delete that message | Install the app as an owner or admin, and add that person to the channel |
 | Nothing happens in a channel | The bot is not in it, or the channel is `off` | `/invite @OSS-DLP` and check `channels` in `ossdlp.yaml` |

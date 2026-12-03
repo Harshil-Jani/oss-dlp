@@ -29,14 +29,18 @@ Screenshots use `ossdlp demo` data. Every value is fake.
 
 ## Guides
 
+The same guides as web pages: https://harshil-jani.github.io/oss-dlp/docs/start.html
+
 | I want to | Read |
 |---|---|
+| Set it up for my company, step by step | [docs/START.md](docs/START.md) |
 | Try it in one minute | [Try it in one command](#try-it-in-one-command), [docs/DEMO.md](docs/DEMO.md) |
 | Run it for my team on a server | [docs/DEPLOY.md](docs/DEPLOY.md) |
 | Connect Slack | [docs/connectors/slack.md](docs/connectors/slack.md) |
 | Connect Telegram | [docs/connectors/telegram.md](docs/connectors/telegram.md) |
 | Use the dashboard | [docs/ADMIN.md](docs/ADMIN.md) |
 | Know exactly what it detects | [docs/DETECTION.md](docs/DETECTION.md) |
+| Fix a problem | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) |
 | Write a new connector | [docs/connectors/TEMPLATE.md](docs/connectors/TEMPLATE.md) |
 
 ## What it does
@@ -184,7 +188,8 @@ Every connector doc follows [docs/connectors/TEMPLATE.md](docs/connectors/TEMPLA
 2. **It needs an owner or admin token.** Only owners and admins can delete other people's messages in Slack, so the app must be installed by one.
 3. **New messages only.** It does not scan or clean messages posted before it was running.
 4. **Channels and the installing admin's DMs, text only.** Other people's DMs to the admin only alert, never delete. No files, attachments or canvases.
-5. **Not yet run on a real Slack workspace,** on any plan, including Enterprise Grid.
+5. **Tested on a free Slack workspace only.** Paid plans and Enterprise Grid are untested.
+6. **Telegram private notes need `/start`.** The bot can only message people who have sent it `/start` once. The group notice works for everyone.
 
 ## Day to day
 

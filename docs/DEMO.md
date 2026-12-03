@@ -2,16 +2,24 @@
 
 Show OSS-DLP to anyone in seconds. No Slack or Telegram tokens, no keys to generate.
 
+With Docker, from a clone of the repo:
+
+```bash
+docker compose --profile demo up
+```
+
+Without Docker (needs [uv](https://docs.astral.sh/uv/)):
+
 ```bash
 uv run ossdlp demo
 ```
 
-It builds a throwaway store, fills it with fake findings, and opens the admin dashboard at
+It builds a throwaway store, fills it with fake findings, and serves the admin dashboard at
 **http://127.0.0.1:8788** (8788, so it never clashes with a live install on 8787). There is no
 password. Press Ctrl+C to stop; the demo data is deleted.
 
-The dashboard UI must be built once (`cd admin && npm ci && npm run build`); without it the
-API still runs and `/` says how to build it.
+Without Docker, the dashboard UI must be built once (`cd admin && npm ci && npm run build`);
+without it the API still runs and `/` says how to build it. The Docker image already has it.
 
 ## Options
 

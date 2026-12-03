@@ -8,9 +8,10 @@ Time: about 15 minutes. You need to be a **workspace owner or admin** (see
 1. Open https://api.slack.com/apps and choose **Create New App > From a manifest**.
 2. Pick your workspace.
 3. Paste the contents of `ossdlp/connectors/slack/manifest.yaml` (YAML tab) and create.
-4. Review the scopes: bot `channels:history`, `groups:history`, `chat:write`, `im:write`;
-   user `chat:write`, `im:history`, `mpim:history`. User events `message.im` and
-   `message.mpim` are subscribed. Socket Mode is already on.
+4. Review the scopes: bot `channels:history`, `groups:history`, `chat:write`, `im:write`,
+   `users:read`, `channels:read`, `groups:read`; user `chat:write`, `im:history`,
+   `mpim:history`, `im:read`, `mpim:read`. User events `message.im` and `message.mpim` are
+   subscribed. Socket Mode is already on.
 
 The user scopes belong to whoever clicks Install: `im:history` and `mpim:history` let the app
 read that person's DMs and group DMs (and nobody else's), so it can guard them. If you already
