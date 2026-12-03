@@ -87,7 +87,7 @@ About 15 minutes. The person who does this must be a Slack workspace owner or ad
 3. On the same page, copy the **Bot User OAuth Token** (starts with `xoxb-`) and the
    **User OAuth Token** (starts with `xoxp-`).
 
-Put them in `.env` on the server:
+Open `.env` on the server and fill in these three lines (they are already there, empty):
 
 ```bash
 SLACK_APP_TOKEN=xapp-...

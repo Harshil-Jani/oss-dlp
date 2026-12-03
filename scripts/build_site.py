@@ -504,7 +504,7 @@ def main() -> int:
         if (
             "```" in body
             or "|---" in body
-            or re.search(r"<code>[a-z]*\n", body)  # a fence inside a list item
+            or re.search(r"(?<!<pre>)<code>[a-z]*\n", body)  # a fence inside a list item
             or re.search(r'href="(?![a-z]+:)[^"]*\.md(#|")', body)
             or re.search(r"<a [^>]*>[^<]*<a ", body)
         ):

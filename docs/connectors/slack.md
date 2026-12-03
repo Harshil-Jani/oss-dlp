@@ -58,7 +58,7 @@ About 15 minutes. You need to be a workspace owner or admin.
 
 1. Open https://api.slack.com/apps and choose **Create New App > From a manifest**.
 2. Pick your workspace.
-3. Paste `ossdlp/connectors/slack/manifest.yaml` (YAML tab) and create.
+3. Paste [`ossdlp/connectors/slack/manifest.yaml`](../../ossdlp/connectors/slack/manifest.yaml) (YAML tab) and create.
 
 Socket Mode is already on in the manifest.
 

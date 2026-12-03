@@ -29,6 +29,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
 
@@ -49,13 +51,17 @@ jobs:
           cp assets/screenshots/*.jpg _site/assets/screenshots/
           find _site -type f | sort
 
+      # A fresh clone of gh-pages with the built-in token, so the push does not depend on
+      # how actions/checkout stores its credentials.
       - name: Publish to gh-pages
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -eu
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git fetch --depth=1 origin gh-pages
-          git worktree add --detach pub FETCH_HEAD
+          git clone --quiet --depth=1 --branch gh-pages \
+            "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" pub
           cd pub
           git rm -rq --ignore-unmatch .
           cp -R ../_site/. .
