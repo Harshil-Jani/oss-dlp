@@ -4,7 +4,8 @@
 right after they are posted, and keeps an audit trail.
 
 Tested on a real free Slack workspace: removal in the installing admin's own DM with a masked
-notice in its place, alert mode, and the bot's private DM to the author.
+notice in its place, alert mode, and the bot's private DM to the author. Not yet tested on a real
+workspace: removal in a shared channel in `auto` mode. It uses the same admin-token delete.
 
 ## Capabilities
 
@@ -44,11 +45,11 @@ people's messages. So the app must be installed by an owner or admin, and that p
 does the deleting.
 
 Not requested on purpose: `chat:write.public` (the bot must be invited to each channel) and
-bot DM scopes (`im:history` is a user scope here, so only
-the installing admin's DMs are read, never everyone's).
+bot DM scopes.
 
-The user scopes come from the person who clicks Install. `im:history` lets the app read that
-one person's DMs. Install it with the account whose DMs you want guarded, and tell them.
+The user scopes come from the person who clicks Install, so `im:history` reads only that
+person's DMs, never everyone's. Install it with the account whose DMs you want guarded, and tell
+them.
 
 ## Setup
 
@@ -273,7 +274,7 @@ first row that does not match. The table refuses updates and deletes.
 2. **Needs an owner or admin token** to delete other people's messages.
 3. **New messages only.** Messages from before it started are not scanned.
 4. **Channels, the admin's DMs, text only.** DMs the admin is not in are never seen. Other people's DMs to the admin only alert. No files, attachments or canvases.
-5. **Tested on a free workspace only.** Paid plans and Enterprise Grid are untested. Slack's help says admin delete is available on all plans. On Enterprise Grid, Slack can refuse deletes with `enterprise_is_restricted`.
+5. **Tested on a free workspace only,** and channel removal in `auto` mode is not yet tested there. Paid plans and Enterprise Grid are untested. Slack's help says admin delete is available on all plans. On Enterprise Grid, Slack can refuse deletes with `enterprise_is_restricted`.
 
 Also by design:
 

@@ -1,7 +1,7 @@
 # Set up OSS-DLP for your company
 
 This guide takes you from nothing to a running OSS-DLP that guards your Slack, and Telegram if
-you use it. Follow the steps in order. Each step says how long it usually takes.
+you use it. Follow the steps in order.
 
 ## What you need
 
@@ -12,9 +12,9 @@ you use it. Follow the steps in order. Each step says how long it usually takes.
 | Time | 30 to 60 minutes |
 | Telegram (optional) | A group where you can add a bot as an admin |
 
-You do **not** need a public URL, a domain or any open ports. Slack is reached over Socket Mode
-and Telegram over long polling. Both are outbound connections from your server. The dashboard
-stays on the server's own loopback address, and you reach it through an SSH tunnel.
+You do **not** need a public URL, a domain or any open ports. OSS-DLP connects out to Slack
+and Telegram from your server. The dashboard listens only on the server itself
+(`127.0.0.1`), and you reach it through an SSH tunnel.
 
 ## The plan
 
@@ -57,7 +57,8 @@ cd oss-dlp
 
 `init.sh` creates two files and never overwrites one that already exists:
 
-- `.env` holds your secrets: a new vault key, a new HMAC key and the dashboard password.
+- `.env` holds your secrets: a new vault key, a new HMAC key (it fingerprints values in the
+  audit log) and the dashboard password.
 - `ossdlp.yaml` holds your settings, copied from `ossdlp.example.yaml`.
 
 It prints the dashboard password once. Do these two things now:
@@ -97,8 +98,8 @@ SLACK_ADMIN_USER_TOKEN=xoxp-...
 
 Treat all three like passwords. The `xoxp-` token can delete messages anywhere its owner can.
 
-The `xoxp-` token also lets OSS-DLP read the installing admin's own DMs, so it can guard them.
-It never reads anyone else's DMs. Tell the person who installs the app.
+The `xoxp-` token also lets OSS-DLP read every DM and group DM the installing admin is in, so
+it can guard them. It never sees DMs that person is not in. Tell the person who installs the app.
 
 ### Make an admin channel
 
@@ -113,7 +114,8 @@ its ID.
 
 ### Set your settings
 
-Open `ossdlp.yaml` on the server and make it look like this, with your own channel IDs:
+Open `ossdlp.yaml` on the server and replace everything in it with this, using your own channel
+IDs:
 
 ```yaml
 mode: alert
@@ -133,8 +135,8 @@ What this does:
 
 - `mode: alert` means that for now OSS-DLP only reports what it finds to `#dlp-alerts`. Nothing
   is deleted. See [First week: alert mode](#first-week-alert-mode).
+- `dms: alert` means the installing admin's DMs only alert too.
 - `channels` sets `#dlp-test` to `auto`, so you can see a real removal in step 5.
-- Remove the sample channel IDs that came from the example file (`C0123SUPPORT`, `C0123RANDOM`).
 
 Every setting is explained in [Connect Slack](connectors/slack.md#config).
 
@@ -145,8 +147,8 @@ docker compose --profile slack up -d
 docker compose logs -f slack
 ```
 
-The first start can take a few minutes if Docker has to build the image. The log should show
-`starting Socket Mode`. Press Ctrl+C to stop following the log. OSS-DLP keeps running.
+The first start takes a few minutes: the OSS-DLP image is not published yet, so Docker builds it
+from your copy of the code. The log should show `starting Socket Mode`. Press Ctrl+C to stop following the log. OSS-DLP keeps running.
 
 If the log shows an error instead, see [Troubleshooting](TROUBLESHOOTING.md).
 
@@ -170,8 +172,9 @@ docker compose logs -f telegram
 The log should show `telegram bot @yourbot`.
 
 For alerts, make a small private group (for example "DLP alerts"), add the bot as an admin, and
-post any message there. The log shows a line like `seeing chat_id -1001234567890 (supergroup)`.
-Put that number in `ossdlp.yaml`:
+post any normal message there. The log shows a line like
+`seeing chat_id -1001234567890 (supergroup)`. Every group gets this line once, after its first
+message. Note the number for each group, then put the alerts group's number in `ossdlp.yaml`:
 
 ```yaml
 telegram:
@@ -214,19 +217,32 @@ About 5 minutes. Use a value that only looks real:
   `AKIAZ7QW3RTY5UOP2MNB`.
 - A fake PAN: `ABCPE1234F`.
 
-Post one in `#dlp-test` (set to `auto`). Within a second or two:
+**Slack, alert first.** Post one in any guarded channel other than `#dlp-test`, or in your own
+DM ("notes to self") if you are the admin who installed the app. Nothing is deleted.
+`#dlp-alerts` gets an alert that says "Alert mode: nothing was deleted." This proves the tokens
+and the admin channel work.
+
+**Slack, removal.** Post one in `#dlp-test` (set to `auto`). Within a few seconds:
 
 1. Your message disappears.
 2. A notice with the value masked takes its place.
-3. You get a private note that says what to rotate.
+3. You get a private note, only you can see it, that says what to rotate.
 4. `#dlp-alerts` gets a removal notice.
 
-Now post one in any other guarded channel (still in `alert` mode). Nothing is deleted.
-`#dlp-alerts` gets an alert that says "Alert mode: nothing was deleted."
+If the message stays and `#dlp-alerts` shows a Slack error, check that the admin who installed
+the app is a member of `#dlp-test`.
 
-In Telegram (also in `alert` mode), a test post gives an alert in your admin chat and nothing
-is deleted. To see a removal there, set one test group to `auto` under `telegram.chats` and run
-`docker compose restart telegram`.
+**Telegram.** Post one in a group the bot guards. In `alert` mode you get an alert in your admin
+chat and nothing is deleted. To see a removal, set that group to `auto` with the number you noted
+in step 3, then run `docker compose restart telegram`:
+
+```yaml
+telegram:
+  mode: alert
+  admin_chat: "-1001234567890"
+  chats:
+    "-1009876543210": auto    # your test group
+```
 
 If nothing happens, see [Troubleshooting](TROUBLESHOOTING.md).
 
@@ -268,8 +284,9 @@ telegram:
   mode: auto
 ```
 
-Keep any channel that should only alert listed under `channels` as `alert`. Then restart the
-connectors:
+`dms: auto` removes the installing admin's own messages in their DMs. Messages other people send
+them only alert. Keep any channel that should only alert listed under `channels` as `alert`.
+Then restart the connectors:
 
 ```bash
 docker compose restart slack telegram
@@ -282,10 +299,9 @@ about still only alert. It deletes only when it is sure. See [What it detects](D
 
 Before you call it done, make sure each of these is true:
 
-- [ ] **The vault key is backed up.** `OSSDLP_VAULT_KEY` from `.env` is in a password manager,
-  away from the server. Without it the vault cannot be read, and no one can recover it.
-- [ ] **The dashboard password is stored** in the same password manager
-  (`OSSDLP_ADMIN_PASSWORD` in `.env`).
+- [ ] **The vault key and dashboard password are saved.** `OSSDLP_VAULT_KEY` and
+  `OSSDLP_ADMIN_PASSWORD` from `.env` are in a password manager, away from the server. Without
+  the vault key the vault cannot be read, and no one can recover it.
 - [ ] **Backups run every day.** Set up the backup command from
   [Install on a server](DEPLOY.md#6-backups) in `crontab`, and copy the backup folder off the
   server.

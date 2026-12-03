@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Find what you see in the tables below. Most problems show up as one clear line in the log:
+Find what you see in the tables below. Most problems show up as one line in the log:
 
 ```bash
 docker compose logs -f slack telegram
@@ -10,7 +10,7 @@ After you change `.env`, run `docker compose --profile slack --profile telegram 
 (leave out the profiles you do not use). After you change `ossdlp.yaml`, restart the connector,
 for example `docker compose restart slack`.
 
-## Before you start: the usual causes
+## Check these first
 
 Most "nothing happens" reports come down to one of these:
 
@@ -31,6 +31,7 @@ Most "nothing happens" reports come down to one of these:
 
 | You see | Cause | Fix |
 |---|---|---|
+| `docker compose pull` stops with `denied` | The OSS-DLP image is not published yet | Skip `pull`. `docker compose --profile slack up -d` (with your profiles) builds the image from your copy of the code |
 | `bind source path does not exist: .../ossdlp.yaml` | `ossdlp.yaml` is missing | Run `./scripts/init.sh` or `cp ossdlp.example.yaml ossdlp.yaml` |
 | `... is a directory; copy ossdlp.example.yaml to ossdlp.yaml` | Docker made a folder because `ossdlp.yaml` was missing | Delete the folder, then `cp ossdlp.example.yaml ossdlp.yaml` |
 | `error: OSSDLP_VAULT_KEY is not set` | Keys were not generated | Run `./scripts/init.sh` on a fresh folder, or add the keys from `ossdlp keygen` |

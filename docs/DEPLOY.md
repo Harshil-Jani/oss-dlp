@@ -1,7 +1,11 @@
-# Deploy OSS-DLP for a company
+# Install OSS-DLP on a server
 
-About 10 minutes on a fresh Ubuntu server. Everything runs from one Docker image,
+About 15 minutes on a fresh Ubuntu server. Everything runs from one Docker image,
 `ghcr.io/harshil-jani/oss-dlp`, with Docker Compose.
+
+> **The image is not published yet.** Until it is, Docker Compose builds it from your copy of
+> the code the first time you start it (a few minutes). Commands below that pull the image
+> say so.
 
 | Part | Compose service | Turn it on with |
 |---|---|---|
@@ -19,13 +23,16 @@ docker run --rm -p 127.0.0.1:8788:8788 ghcr.io/harshil-jani/oss-dlp demo
 
 Open http://127.0.0.1:8788. Everything you see is fake. Ctrl+C stops it and deletes the data.
 
+This needs the published image. Until then, run `docker compose --profile demo up` from a clone
+of the repo instead.
+
 ## What you need
 
 | | Minimum | Notes |
 |---|---|---|
 | Server | 1 vCPU, 1 GB RAM, 10 GB disk | Ubuntu 22.04 or 24.04, amd64 or arm64 |
 | Memory used | admin about 40 MB idle (measured) | slack and telegram are separate containers; plan about 100 MB each, not yet measured with live traffic |
-| Disk | under 100 MB for the image | the database grows with findings; the vault purges originals after `vault_expiry_days` |
+| Disk | about 280 MB for the image | the database grows with findings; the vault purges originals after `vault_expiry_days` |
 | Network out | `slack.com`, `api.telegram.org` | connectors make outbound connections only |
 | Network in | none | only 80 and 443 if you use the `proxy` profile |
 | Docker | Engine 24+, Compose v2.24+ | |
@@ -53,7 +60,7 @@ that already exists.
 **Back up `OSSDLP_VAULT_KEY` now**, in a password manager. Without it, removed originals in the
 vault cannot be read, and no one can recover them.
 
-No git on the server? `ossdlp keygen` prints the same three values:
+No git on the server? Once the image is published, `ossdlp keygen` prints the same three values:
 `docker run --rm ghcr.io/harshil-jani/oss-dlp keygen`.
 
 ## 3. Add your tokens and settings
@@ -77,6 +84,9 @@ docker compose --profile slack --profile telegram up -d
 docker compose ps        # every service should say (healthy) within a minute
 docker compose logs -f slack telegram
 ```
+
+Until the image is published, `docker compose pull` stops with `denied`. Skip it: `up -d`
+builds the image instead.
 
 The Slack log shows `starting Socket Mode`; Telegram shows `telegram bot @yourbot`. A wrong
 or missing token prints one line, for example
