@@ -60,6 +60,7 @@ def test_slack_rejected_token_is_one_line_without_the_token(monkeypatch, tmp_pat
     def boom(*a, **k):
         raise SlackApiError("invalid_auth", {"ok": False, "error": "invalid_auth"})
 
+    monkeypatch.setattr(slack_app, "check_tokens", lambda env: None)
     monkeypatch.setattr(slack_app, "build", boom)
     with pytest.raises(SystemExit) as e:
         slack_app.main(None)
@@ -126,3 +127,29 @@ def test_pid1_argv_reads_nul_separated(tmp_path):
     f.write_bytes(b"python\0ossdlp\0slack\0")
     assert pid1_argv(str(f)) == ["python", "ossdlp", "slack"]
     assert pid1_argv(str(tmp_path / "missing")) is None
+
+
+def test_slack_check_tokens_names_the_bad_token():
+    from slack_sdk.errors import SlackApiError
+
+    from ossdlp.connectors.slack.app import check_tokens
+
+    class Client:
+        def __init__(self, token):
+            self.token = token
+
+        def auth_test(self):
+            if self.token == "bad-admin":
+                raise SlackApiError("x", {"ok": False, "error": "invalid_auth"})
+
+        def apps_connections_open(self):
+            raise SlackApiError("x", {"ok": False, "error": "invalid_auth"})
+
+    env = {"SLACK_BOT_TOKEN": "ok", "SLACK_ADMIN_USER_TOKEN": "bad-admin", "SLACK_APP_TOKEN": "a"}
+    with pytest.raises(SystemExit) as e:
+        check_tokens(env, client_factory=Client)
+    assert "SLACK_ADMIN_USER_TOKEN: invalid_auth" in str(e.value)
+    env["SLACK_ADMIN_USER_TOKEN"] = "ok"
+    with pytest.raises(SystemExit) as e:
+        check_tokens(env, client_factory=Client)
+    assert "SLACK_APP_TOKEN: invalid_auth" in str(e.value) and "bad" not in str(e.value)

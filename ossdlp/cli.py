@@ -155,7 +155,13 @@ def _cmd_serve(args: argparse.Namespace) -> int:
             f"Set {ADMIN_PASSWORD_ENV} in your environment to keep it across restarts.",
             file=sys.stderr,
         )
-    if args.host not in LOOPBACK:
+    if args.host not in LOOPBACK and os.environ.get("OSSDLP_IN_CONTAINER") == "1":
+        print(
+            f"listening on {args.host} inside the container; the host decides who can "
+            "reach it (compose publishes it on 127.0.0.1 by default).",
+            file=sys.stderr,
+        )
+    elif args.host not in LOOPBACK:
         print(
             f"warning: listening on {args.host}, not localhost. Put it behind HTTPS and "
             "restrict who can reach it.",

@@ -8,6 +8,7 @@ import threading
 
 from slack_bolt import App
 from slack_bolt.adapter.socket_mode import SocketModeHandler
+from slack_bolt.error import BoltError
 from slack_sdk import WebClient
 from slack_sdk.errors import SlackApiError, SlackClientError
 
@@ -70,6 +71,21 @@ def _slack_error(e: SlackClientError, which: str) -> SystemExit:
         }.get(str(code), "see https://api.slack.com/methods for the error code")
         return SystemExit(f"error: Slack rejected {which}: {code} ({hint})")
     return SystemExit(f"error: cannot reach Slack with {which}: {type(e).__name__}: {e}")
+
+
+def check_tokens(env: dict[str, str], client_factory=WebClient) -> None:
+    """Check each token with its own call before Bolt starts, so a bad one is named in one
+    line. (Bolt's own check raises a chained traceback that does not say which token.)"""
+    for name, call in (
+        ("SLACK_BOT_TOKEN", "auth_test"),
+        ("SLACK_ADMIN_USER_TOKEN", "auth_test"),
+        # Socket Mode URL; unused here, it expires on its own.
+        ("SLACK_APP_TOKEN", "apps_connections_open"),
+    ):
+        try:
+            getattr(client_factory(token=env[name]), call)()
+        except SlackClientError as e:
+            raise _slack_error(e, name) from None
 
 
 def _names(store: Store, bot: WebClient, admin: WebClient):
@@ -144,10 +160,13 @@ def main(config_path: str | None = None) -> None:
     store = Store.open(expiry_days=config.vault_expiry_days)
     stop = threading.Event()
     threading.Thread(target=_purge_loop, args=(store, stop), daemon=True).start()
+    check_tokens(env)
     try:
         app, _ = build(config, store, env)
-    except SlackClientError as e:
+    except (SlackClientError, BoltError) as e:
         stop.set()
+        if isinstance(e, BoltError):
+            raise SystemExit(f"error: Slack app setup failed: {e}") from None
         raise _slack_error(e, "SLACK_BOT_TOKEN or SLACK_ADMIN_USER_TOKEN") from None
     log.info("starting Socket Mode, default mode %s", config.mode.value)
     handler = SocketModeHandler(app, env["SLACK_APP_TOKEN"])
