@@ -60,13 +60,17 @@ const Delta = ({
   prev,
   days,
   good,
+  noEarlier = false,
 }: {
   cur: number
   prev?: number
   days: number
   good?: "up" | "down"
+  /** True when the previous period has no findings at all (nothing to compare with). */
+  noEarlier?: boolean
 }) => {
-  if (prev === undefined) return <span className="text-xs font-medium text-muted-foreground">No earlier period</span>
+  if (prev === undefined || (prev === 0 && noEarlier))
+    return <span className="text-xs font-medium text-muted-foreground">No earlier data</span>
   const d = cur - prev
   const tone =
     d === 0 || !good ? "text-muted-foreground" : (good === "up") === d > 0 ? "text-ok" : "text-bad"
@@ -150,6 +154,10 @@ const Chart = ({ data, days }: { data: Day[]; days: number }) => {
   const max = niceMax(Math.max(0, ...totals))
   const busiest = totals.indexOf(Math.max(...totals))
   const every = (days <= 7 ? 1 : days <= 14 ? 2 : days <= 30 ? 7 : 14) * (mobile && days > 7 ? 2 : 1)
+  const summary =
+    sum === 0
+      ? `No findings in the last ${days} days`
+      : `${sum} finding${sum === 1 ? "" : "s"} in ${days} days, busiest day ${formatDay(data[busiest].day)} (${totals[busiest]})`
   const tip = (d: Day) => {
     const parts = [`Slack ${d.slack ?? 0}`, `Telegram ${d.telegram ?? 0}`]
     if (d.other) parts.push(`other ${d.other}`)
@@ -157,12 +165,12 @@ const Chart = ({ data, days }: { data: Day[]; days: number }) => {
   }
   return (
     <div>
-      <p className="mb-3 text-sm font-medium text-foreground">
-        {sum === 0
-          ? `No findings in the last ${days} days`
-          : `${sum} finding${sum === 1 ? "" : "s"} in ${days} days, busiest day ${formatDay(data[busiest].day)} (${totals[busiest]})`}
-      </p>
-      <div className="relative flex h-40 gap-2 md:h-[200px]">
+      <p className="mb-3 text-sm font-medium text-foreground">{summary}</p>
+      <div
+        className="relative flex h-40 gap-2 md:h-[200px]"
+        role={mobile ? "img" : undefined}
+        aria-label={mobile ? summary : undefined}
+      >
         <div className="relative flex-1">
           {[1, 0.5, 0].map((f) => (
             <div key={f} className="absolute inset-x-0 border-t border-border" style={{ bottom: `${f * 100}%` }} />
@@ -175,7 +183,7 @@ const Chart = ({ data, days }: { data: Day[]; days: number }) => {
                 <button
                   key={d.day}
                   type="button"
-                  aria-label={tip(d)}
+                  aria-label={mobile ? undefined : tip(d)}
                   onMouseEnter={() => setHover(i)}
                   onMouseLeave={() => setHover(null)}
                   onFocus={() => setHover(i)}
@@ -364,7 +372,7 @@ const Recent = ({ rows, onOpen }: { rows: RaRecord[]; onOpen: (r: RaRecord) => v
         <table className="w-full text-sm">
           <thead>
             <tr>
-              {["Time", "Type", "Value", "Status", "Tool", "Where", "Who"].map((h) => (
+              {["Time", "Type", "Value", "Status", "Tool"].map((h) => (
                 <th key={h} className="h-10 border-y border-border bg-canvas px-3 text-left text-xs font-medium whitespace-nowrap text-muted-foreground first:pl-5 last:pr-5">
                   {h}
                 </th>
@@ -382,11 +390,9 @@ const Recent = ({ rows, onOpen }: { rows: RaRecord[]; onOpen: (r: RaRecord) => v
               >
                 <td className="h-11 px-3 pl-5 whitespace-nowrap tabular-nums text-text-secondary">{formatTs(r.ts)}</td>
                 <td className="px-3"><EntityTag type={r.entity_type} /></td>
-                <td className="px-3 whitespace-nowrap"><Mono>{r.masked_snippet}</Mono></td>
+                <td className="px-3"><Mono className="block max-w-[240px] truncate">{r.masked_snippet}</Mono></td>
                 <td className="px-3"><FindingStatus action={r.action} result={r.result} /></td>
-                <td className="px-3"><ToolBadge tool={r.tool} iconOnly /></td>
-                <td className="px-3 whitespace-nowrap"><Where r={r} /></td>
-                <td className="px-3 pr-5 whitespace-nowrap"><Who r={r} /></td>
+                <td className="px-3 pr-5"><ToolBadge tool={r.tool} iconOnly /></td>
               </tr>
             ))}
           </tbody>
@@ -452,6 +458,12 @@ const DashboardSkeleton = () => (
 export const Dashboard = () => {
   const [days, setDays] = useState(14)
   const [row, setRow] = useState<RaRecord | null>(null)
+  const { data: config } = useQuery({
+    queryKey: ["config"],
+    queryFn: () => apiGet<{ vault_expiry_days?: number }>("/config"),
+    retry: false,
+  })
+  const expiryDays = config?.vault_expiry_days
   const { data: stats, error, refetch, isPending } = useQuery({
     queryKey: ["stats", days],
     queryFn: () => apiGet<Stats>(`/stats?days=${days}`),
@@ -502,6 +514,7 @@ export const Dashboard = () => {
   const findings = t.findings ?? t.removed + t.alerted + t.failed
   const prev = stats.previous
   const tools = stats.by_tool ?? []
+  const noEarlier = (prev?.findings ?? 0) === 0
   return (
     <Page>
       {!stats.chain.ok ? <ChainBanner firstBad={stats.chain.first_bad_id} /> : null}
@@ -518,21 +531,21 @@ export const Dashboard = () => {
             label="Findings"
             tip={`Every key, token or ID caught in the last ${days} days: removed, alerts and failed actions.`}
             value={findings}
-            delta={<Delta cur={findings} prev={prev?.findings} days={days} />}
+            delta={<Delta cur={findings} prev={prev?.findings} days={days} noEarlier={noEarlier} />}
             split={<Split tools={tools} k="findings" />}
           />
           <Kpi
             label="Removed"
             tip="Messages deleted and replaced by a masked notice."
             value={t.removed}
-            delta={<Delta cur={t.removed} prev={prev?.removed} days={days} good="up" />}
+            delta={<Delta cur={t.removed} prev={prev?.removed} days={days} noEarlier={noEarlier} good="up" />}
             split={<Split tools={tools} k="removed" />}
           />
           <Kpi
             label="Alerts"
             tip="Low confidence or alert-only finds, sent to the admin. Nothing was deleted."
             value={t.alerted}
-            delta={<Delta cur={t.alerted} prev={prev?.alerted} days={days} />}
+            delta={<Delta cur={t.alerted} prev={prev?.alerted} days={days} noEarlier={noEarlier} />}
             split={<Split tools={tools} k="alerted" />}
           />
           <Kpi
@@ -541,14 +554,18 @@ export const Dashboard = () => {
             value={t.failed}
             bad={t.failed > 0}
             to={`/audit?filter=${encodeURIComponent(JSON.stringify({ result: "delete_failed" }))}`}
-            delta={<Delta cur={t.failed} prev={prev?.failed} days={days} good="down" />}
+            delta={<Delta cur={t.failed} prev={prev?.failed} days={days} noEarlier={noEarlier} good="down" />}
             split={<Split tools={tools} k="failed" />}
           />
           <Kpi
             label="In the vault"
             tip="Encrypted originals of removed messages, purged after they expire. Current count."
             value={t.vault_entries}
-            delta={<span className="text-xs font-medium text-muted-foreground">Now</span>}
+            delta={
+              <span className="text-xs font-medium text-muted-foreground">
+                {expiryDays ? `Encrypted, purged after ${expiryDays} days` : "Encrypted, purged when they expire"}
+              </span>
+            }
           />
         </div>
 

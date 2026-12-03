@@ -259,7 +259,7 @@ const RowActions = ({ record, onAct }: { record: RaRecord; onAct: (m: Mode) => v
         Restore
       </Button>
     ) : (
-      <span className="w-[76px] text-xs leading-tight whitespace-normal text-muted-foreground">Restore: Slack only</span>
+      <span className="min-w-[150px] text-xs whitespace-nowrap text-muted-foreground">Restore: Slack only</span>
     )}
   </div>
 )
@@ -355,7 +355,7 @@ export const VaultList = () => {
             label="Expires"
             render={(r) => <span className="whitespace-nowrap tabular-nums text-text-secondary">{formatTs(r.expires_at)}</span>}
           />
-          <DataTable.Col source="id" label="Vault ID" disableSort render={(r) => <Mono>{String(r.id).slice(0, 8)}</Mono>} />
+          <DataTable.Col source="id" label="Vault ID" disableSort className="hidden 2xl:table-cell" render={(r) => <Mono>{String(r.id).slice(0, 8)}</Mono>} />
           <DataTable.Col
             label=""
             disableSort

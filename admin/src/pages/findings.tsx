@@ -25,6 +25,7 @@ import {
   LinkButton,
   ListToolbar,
   MobileRow,
+  ToolSwitch,
   TypeChips,
   hasActiveFilters,
 } from "@/components/lists"
@@ -197,7 +198,11 @@ export const FindingList = () => {
         title={false}
         disableBreadcrumb
         filters={rareFilters}
-        actions={<ListToolbar />}
+        actions={
+          <ListToolbar>
+            <ToolSwitch resource="findings" />
+          </ListToolbar>
+        }
         sort={{ field: "id", order: "DESC" }}
         perPage={25}
         queryOptions={{ onError: () => undefined }}
@@ -286,7 +291,11 @@ export const AuditList = () => {
         title={false}
         disableBreadcrumb
         filters={auditFilters}
-        actions={<ListToolbar />}
+        actions={
+          <ListToolbar>
+            <ToolSwitch resource="audit" />
+          </ListToolbar>
+        }
         sort={{ field: "id", order: "DESC" }}
         perPage={25}
         queryOptions={{ onError: () => undefined }}

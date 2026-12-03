@@ -51,12 +51,15 @@ const missingScopes = (c: Connector) => {
   return out
 }
 
-const actionText = (c: Connector) =>
-  c.id === "slack"
-    ? "Delete and repost a masked notice"
-    : c.id === "telegram"
+const actionText = (c: Connector) => {
+  if (c.mode === "alert") return "Alert only: posts to the admin channel, nothing is deleted."
+  if (c.mode === "off") return "Ignored: messages are not scanned."
+  const remove =
+    c.id === "telegram"
       ? "Delete the message and post a masked notice in the same chat or topic"
-      : c.capabilities.act
+      : "Delete and repost a masked notice"
+  return c.mode === "auto" ? `${remove} (high-confidence finds; others alert the admin)` : remove
+}
 
 const MODE_TEXT: Record<string, string> = {
   auto: "Removes high-confidence finds",

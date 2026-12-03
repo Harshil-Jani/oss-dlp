@@ -48,7 +48,7 @@ export const ExportCsv = ({ base }: { base: string }) => {
 
 /** Add filter stays secondary, on the right of the search row. */
 export const ListToolbar = ({ children }: { children?: ReactNode }) => (
-  <div className="flex items-center gap-2">
+  <div className="flex flex-wrap items-center gap-2">
     {children}
     <FilterButton size="sm" variant="outline" className="[&_button]:h-9 [&_button]:max-md:min-h-11" />
   </div>
@@ -88,11 +88,10 @@ const Chip = ({
   </button>
 )
 
-/** Type chips with counts (from /facets, honouring every other filter) and the tool switch. */
-export const TypeChips = ({ resource }: { resource: "findings" | "audit" }) => {
+const useFacets = (resource: "findings" | "audit") => {
   const { filterValues, setFilters, displayedFilters, error: listError } = useListContext()
   const fv = (filterValues ?? {}) as Record<string, unknown>
-  const { data, error } = useQuery({
+  const q = useQuery({
     retry: false,
     queryKey: ["facets", resource, fv],
     queryFn: () => apiGet<Facets>(`/${resource}/facets?filter=${encodeURIComponent(JSON.stringify(fv))}`),
@@ -104,46 +103,17 @@ export const TypeChips = ({ resource }: { resource: "findings" | "audit" }) => {
     else next[key] = value
     setFilters(next, displayedFilters)
   }
-  const types = data?.entity_type ?? {}
-  const all = Object.values(types).reduce((a, b) => a + b, 0)
-  const sorted = (group: string[]) =>
-    Object.entries(types)
-      .filter(([t, n]) => group.includes(t) && n > 0)
-      .sort((a, b) => b[1] - a[1])
-  const secrets = sorted(SECRET_TYPES)
-  const ids = sorted(ID_TYPES)
-  const other = Object.entries(types).filter(([t, n]) => n > 0 && !SECRET_TYPES.includes(t) && !ID_TYPES.includes(t))
-  const selType = typeof fv.entity_type === "string" ? fv.entity_type : undefined
+  return { fv, set, data: q.data, error: q.error ?? listError }
+}
+
+/** All tools / Slack / Telegram, on the search row next to Add filter. */
+export const ToolSwitch = ({ resource }: { resource: "findings" | "audit" }) => {
+  const { fv, set, data, error } = useFacets(resource)
+  if (error) return null
   const selTool = typeof fv.tool === "string" ? fv.tool : undefined
   const tools = data?.tool ?? {}
-  if (listError || error) return null
-  if (!data) {
-    return (
-      <div aria-hidden className="mb-3 flex gap-2">
-        {[56, 120, 96, 88].map((w, i) => (
-          <span key={i} className="h-8 animate-pulse rounded-[2px] bg-muted" style={{ width: w }} />
-        ))}
-      </div>
-    )
-  }
   return (
-    <div className="mb-3 flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
-      <div className="scroll-fade-right -mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
-        <div role="group" aria-label="Filter by type" className="flex w-max items-center gap-2 pr-4 md:w-auto md:flex-wrap md:pr-0">
-          <Chip selected={!selType} onClick={() => set("entity_type", undefined)} label="All" count={all} />
-          {secrets.map(([t, n]) => (
-            <Chip key={t} selected={selType === t} onClick={() => set("entity_type", t)} label={entityLabel(t)} count={n} />
-          ))}
-          {secrets.length && (ids.length || other.length) ? <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-border" /> : null}
-          {[...ids, ...other].map(([t, n]) => (
-            <Chip key={t} selected={selType === t} onClick={() => set("entity_type", t)} label={entityLabel(t)} count={n} />
-          ))}
-          {selType && !types[selType] ? (
-            <Chip selected onClick={() => set("entity_type", undefined)} label={entityLabel(selType)} count={0} />
-          ) : null}
-        </div>
-      </div>
-      <div role="group" aria-label="Filter by tool" className="flex shrink-0">
+    <div role="group" aria-label="Filter by tool" className="flex shrink-0">
         {[
           { id: undefined, label: "All tools" },
           { id: "slack", label: "Slack" },
@@ -173,6 +143,49 @@ export const TypeChips = ({ resource }: { resource: "findings" | "audit" }) => {
             </button>
           )
         })}
+      </div>
+  )
+}
+
+/** Type chips with counts (from /facets, honouring every other filter) and the tool switch. */
+export const TypeChips = ({ resource }: { resource: "findings" | "audit" }) => {
+  const { fv, set, data, error } = useFacets(resource)
+  const types = data?.entity_type ?? {}
+  const all = Object.values(types).reduce((a, b) => a + b, 0)
+  const sorted = (group: string[]) =>
+    Object.entries(types)
+      .filter(([t, n]) => group.includes(t) && n > 0)
+      .sort((a, b) => b[1] - a[1])
+  const secrets = sorted(SECRET_TYPES)
+  const ids = sorted(ID_TYPES)
+  const other = Object.entries(types).filter(([t, n]) => n > 0 && !SECRET_TYPES.includes(t) && !ID_TYPES.includes(t))
+  const selType = typeof fv.entity_type === "string" ? fv.entity_type : undefined
+  if (error) return null
+  if (!data) {
+    return (
+      <div aria-hidden className="mb-3 flex gap-2">
+        {[56, 120, 96, 88].map((w, i) => (
+          <span key={i} className="h-8 animate-pulse rounded-[2px] bg-muted" style={{ width: w }} />
+        ))}
+      </div>
+    )
+  }
+  return (
+    <div className="mb-3">
+      <div className="scroll-fade-right -mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
+        <div role="group" aria-label="Filter by type" className="flex w-max items-center gap-2 pr-4 md:w-auto md:flex-wrap md:pr-0">
+          <Chip selected={!selType} onClick={() => set("entity_type", undefined)} label="All" count={all} />
+          {secrets.map(([t, n]) => (
+            <Chip key={t} selected={selType === t} onClick={() => set("entity_type", t)} label={entityLabel(t)} count={n} />
+          ))}
+          {secrets.length && (ids.length || other.length) ? <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-border" /> : null}
+          {[...ids, ...other].map(([t, n]) => (
+            <Chip key={t} selected={selType === t} onClick={() => set("entity_type", t)} label={entityLabel(t)} count={n} />
+          ))}
+          {selType && !types[selType] ? (
+            <Chip selected onClick={() => set("entity_type", undefined)} label={entityLabel(selType)} count={0} />
+          ) : null}
+        </div>
       </div>
     </div>
   )

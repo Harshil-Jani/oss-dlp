@@ -491,7 +491,8 @@ export const DemoBanner = () => {
     <div className="flex min-h-8 shrink-0 items-center gap-2 border-b border-info-line bg-info-soft px-4 py-1 text-[13px] font-medium text-info md:px-6">
       <FlaskConical className="size-3.5 shrink-0" strokeWidth={1.75} />
       <span className="min-w-0 flex-1">
-        Demo data. Everything here is fake and resets when you stop ossdlp demo.
+        <span className="md:hidden">Demo data. Fake, resets on stop.</span>
+        <span className="hidden md:inline">Demo data. Everything here is fake and resets when you stop ossdlp demo.</span>
       </span>
       <a
         href={SETUP_DOC}
