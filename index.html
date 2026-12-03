@@ -57,6 +57,16 @@
   h3 { font-size: 18px; font-weight: 700; margin: 0 0 4px; }
   p { margin: 0 0 14px; }
   video.demo { width: 100%; border-radius: 10px; border: 1px solid var(--line); margin-top: 14px; display: block; }
+  .reveal { opacity: 0; transform: translateY(14px); transition: opacity .9s ease, transform .9s ease; }
+  .reveal.in { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; transition: none; } }
+  .gallery { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 18px; }
+  .gallery figure { margin: 0; }
+  .gallery img { width: 100%; display: block; border: 1px solid var(--line); border-radius: 6px; }
+  .gallery figcaption { font-size: 15px; color: var(--muted); margin-top: 8px; }
+  .guides { list-style: none; padding: 0; margin: 14px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 24px; }
+  .guides a { font-weight: 500; }
+  @media (max-width: 640px) { .gallery, .guides { grid-template-columns: 1fr; } }
   .lead { font-size: 20px; color: var(--muted); max-width: 640px; }
   .lead strong { color: var(--ink); font-weight: 500; }
   .btns { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
@@ -131,7 +141,7 @@
 
 <section>
   <div class="wrap">
-    <h1>Keep secrets out of Slack</h1>
+    <h1>Keep secrets out of Slack and Telegram</h1>
     <p class="lead"><strong>Your AI agent can read every secret your team ever pasted into Slack.</strong> OSS-DLP removes new ones right after they are posted. Free, open source, runs on your server.</p>
     <div class="btns">
       <a class="btn primary" href="https://github.com/Harshil-Jani/oss-dlp#quickstart-free-slack-workspace">Set it up on GitHub</a>
@@ -143,8 +153,35 @@
 <section id="demo">
   <div class="wrap">
     <h2>See it work</h2>
-    <p>A real run on a free Slack workspace: a key and a PAN get removed in seconds, the author is told what to rotate, and the admin dashboard keeps the proof.</p>
+    <p>A real run: a key and a PAN removed from Slack in seconds, the same in a Telegram group, and the dashboard keeping the proof.</p>
     <video class="demo" src="assets/demo/end-to-end.mp4" poster="assets/demo/end-to-end-poster.jpg" controls muted playsinline loop preload="metadata"></video>
+  </div>
+</section>
+
+<section id="screens">
+  <div class="wrap">
+    <h2>The dashboard</h2>
+    <p>Everything your auditor asks for, in one place. Screens use demo data; every value is fake.</p>
+    <div class="gallery">
+      <figure><img loading="lazy" src="assets/screenshots/overview.jpg" alt="Overview"><figcaption>Overview: every catch, split by Slack and Telegram.</figcaption></figure>
+      <figure><img loading="lazy" src="assets/screenshots/findings.jpg" alt="Findings"><figcaption>Findings: filter by type, from AWS keys to PANs.</figcaption></figure>
+      <figure><img loading="lazy" src="assets/screenshots/connectors-open.jpg" alt="Connectors"><figcaption>Connectors: one row per tool, expand for details.</figcaption></figure>
+      <figure><img loading="lazy" src="assets/screenshots/vault.jpg" alt="Vault"><figcaption>Vault: originals stay encrypted; unlocking needs a reason.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section id="guides">
+  <div class="wrap">
+    <h2>Guides</h2>
+    <ul class="guides">
+      <li><a href="https://github.com/Harshil-Jani/oss-dlp/blob/main/docs/DEMO.md">Try the demo in one command</a></li>
+      <li><a href="https://github.com/Harshil-Jani/oss-dlp/blob/main/docs/DEPLOY.md">Deploy for your team</a></li>
+      <li><a href="https://github.com/Harshil-Jani/oss-dlp/blob/main/docs/connectors/slack.md">Connect Slack</a></li>
+      <li><a href="https://github.com/Harshil-Jani/oss-dlp/blob/main/docs/connectors/telegram.md">Connect Telegram</a></li>
+      <li><a href="https://github.com/Harshil-Jani/oss-dlp/blob/main/docs/ADMIN.md">Use the dashboard</a></li>
+      <li><a href="https://github.com/Harshil-Jani/oss-dlp/blob/main/docs/DETECTION.md">What it detects</a></li>
+    </ul>
   </div>
 </section>
 
@@ -199,10 +236,15 @@
 <section id="self-host">
   <div class="wrap">
     <h2>Self-host in one command</h2>
-    <p>After about 15 minutes of setup (Slack app, tokens, keys), one command runs it:</p>
+    <p>See the dashboard with fake data first, no tokens needed:</p>
     <div class="codebox">
-      <button class="copy" type="button" data-copy="docker compose -f deploy/docker-compose.yml up -d --build">Copy</button>
-      <pre>docker compose -f deploy/docker-compose.yml up -d --build</pre>
+      <button class="copy" type="button" data-copy="docker run --rm -p 127.0.0.1:8788:8788 ghcr.io/harshil-jani/oss-dlp demo">Copy</button>
+      <pre>docker run --rm -p 127.0.0.1:8788:8788 ghcr.io/harshil-jani/oss-dlp demo</pre>
+    </div>
+    <p>After about 15 minutes of setup (Slack app, tokens, <code>./scripts/init.sh</code>), one command runs it:</p>
+    <div class="codebox">
+      <button class="copy" type="button" data-copy="docker compose --profile slack up -d">Copy</button>
+      <pre>docker compose --profile slack up -d</pre>
     </div>
     <p>No public URL and no open ports: it connects out to Slack. Scanning, the vault and the audit log stay on your server.</p>
     <div class="btns">
@@ -250,6 +292,13 @@
       });
     });
   });
+</script>
+<script>
+(function(){var els=document.querySelectorAll('main section');
+if(!('IntersectionObserver' in window)){return;}
+els.forEach(function(e,i){if(i>0)e.classList.add('reveal');});
+var io=new IntersectionObserver(function(es){es.forEach(function(en){if(en.isIntersecting){en.target.classList.add('in');io.unobserve(en.target);}});},{threshold:0.12});
+els.forEach(function(e){io.observe(e);});})();
 </script>
 </body>
 </html>
