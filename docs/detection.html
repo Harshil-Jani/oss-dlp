@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Detection rules | OSS-DLP docs</title>
+<meta name="description" content="Exactly what OSS-DLP detects: cloud keys, private keys, database passwords, Aadhaar, PAN and card numbers, with the checks behind each.">
+<link rel="canonical" href="https://harshil-jani.github.io/oss-dlp/docs/detection.html">
+<link rel="icon" href="../assets/brand/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/brand/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="../assets/brand/icon-512.png">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Detection rules | OSS-DLP docs">
+<meta property="og:description" content="Exactly what OSS-DLP detects: cloud keys, private keys, database passwords, Aadhaar, PAN and card numbers, with the checks behind each.">
+<meta property="og:url" content="https://harshil-jani.github.io/oss-dlp/docs/detection.html">
+<meta property="og:image" content="https://harshil-jani.github.io/oss-dlp/assets/brand/social-card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,300;0,400;0,500;0,700;0,900;1,400&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #1f2933;
+    --muted: #52606d;
+    --line: #d9dee3;
+    --bg: #ffffff;
+    --soft: #f5f7f8;
+    --accent: #1f2933;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; scroll-padding-top: 16px; }
+  body {
+    margin: 0;
+    font-family: 'Roboto', sans-serif;
+    font-size: 17px;
+    line-height: 1.6;
+    color: var(--ink);
+    background: var(--bg);
+  }
+  a { color: var(--ink); }
+  .wrap { max-width: 1160px; margin: 0 auto; padding: 0 20px; }
+  header.top { border-bottom: 1px solid var(--line); }
+  header.top .wrap { display: flex; align-items: center; justify-content: space-between; height: 60px; }
+  .logo { font-weight: 900; font-size: 18px; letter-spacing: 0.2px; color: var(--ink); text-decoration: none; }
+  header nav a { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); text-decoration: none; margin-left: 20px; font-size: 15px; }
+  header nav a:hover, header nav a[aria-current] { color: var(--ink); }
+  .layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 56px; padding-top: 40px; padding-bottom: 64px; }
+  .layout > * { min-width: 0; }
+  .side { position: sticky; top: 24px; align-self: start; }
+  .side .label, .mnav summary { font-size: 13px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; }
+  .side ul, .mnav ul { list-style: none; padding: 0; margin: 10px 0 0; }
+  .side li a, .mnav li a { display: block; padding: 7px 12px; margin-left: -12px; border-radius: 6px; color: var(--muted); text-decoration: none; font-size: 15px; }
+  .side li a:hover, .mnav li a:hover { color: var(--ink); background: var(--soft); }
+  .side li a[aria-current], .mnav li a[aria-current] { color: var(--ink); background: var(--soft); font-weight: 500; }
+  .mnav { display: none; }
+  article { max-width: 760px; min-width: 0; }
+  article > p, article > ul, article > ol, article > blockquote { max-width: 68ch; }
+  h1 { font-size: 40px; line-height: 1.15; font-weight: 900; margin: 0 0 20px; }
+  h2 { font-size: 26px; line-height: 1.25; font-weight: 700; margin: 44px 0 12px; padding-top: 20px; border-top: 1px solid var(--line); }
+  h3 { font-size: 19px; line-height: 1.3; font-weight: 700; margin: 30px 0 8px; }
+  h4 { font-size: 17px; font-weight: 700; margin: 24px 0 6px; }
+  .headerlink { margin-left: 8px; color: var(--muted); text-decoration: none; font-weight: 400; opacity: 0; }
+  h2:hover .headerlink, h3:hover .headerlink, h4:hover .headerlink, .headerlink:focus { opacity: 1; }
+  p { margin: 0 0 14px; }
+  ul, ol { padding-left: 24px; margin: 0 0 14px; }
+  li { margin-bottom: 6px; }
+  li > ul, li > ol { margin: 6px 0 0; }
+  li.task { list-style: none; position: relative; margin-left: -24px; padding-left: 28px; }
+  li.task input { position: absolute; left: 0; top: 5px; margin: 0; width: 16px; height: 16px; accent-color: var(--ink); }
+  strong { font-weight: 700; }
+  code, pre { font-family: 'Roboto Mono', ui-monospace, monospace; font-size: 14px; }
+  code { background: var(--soft); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+  pre {
+    background: var(--soft); border: 1px solid var(--line); border-radius: 6px;
+    padding: 14px 16px; overflow-x: auto; margin: 0; white-space: pre; line-height: 1.55;
+  }
+  .nw { white-space: nowrap; }
+  pre code { background: none; padding: 0; overflow-wrap: normal; }
+  /* The Copy button is a tab above the block, so it never covers code. */
+  .codebox { margin: 16px 0; display: flex; flex-direction: column; }
+  .copy {
+    position: static; align-self: flex-end; margin: 0 0 -1px; min-height: 32px; padding: 0 12px;
+    font-family: 'Roboto', sans-serif; font-size: 13px; font-weight: 500;
+    border: 1px solid var(--line); border-bottom: 0; border-radius: 6px 6px 0 0;
+    background: var(--soft); color: var(--ink); cursor: pointer;
+  }
+  .copy:hover { border-color: var(--ink); border-bottom: 0; }
+  .codebox pre {
+    padding-right: 16px; border-top-right-radius: 0;
+    /* Edge shadows that show only when a long line scrolls. */
+    background:
+      linear-gradient(to right, #f5f7f8 30%, rgba(245,247,248,0)) 0 0,
+      linear-gradient(to left, #f5f7f8 30%, rgba(245,247,248,0)) 100% 0,
+      radial-gradient(farthest-side at 0 50%, rgba(31,41,51,.16), rgba(31,41,51,0)) 0 0,
+      radial-gradient(farthest-side at 100% 50%, rgba(31,41,51,.16), rgba(31,41,51,0)) 100% 0,
+      #f5f7f8;
+    background-repeat: no-repeat;
+    background-size: 40px 100%, 40px 100%, 14px 100%, 14px 100%, auto;
+    background-attachment: local, local, scroll, scroll, scroll;
+  }
+  /* On this page: right rail on wide screens, a fold-out list under the title otherwise. */
+  .toc { font-size: 14px; }
+  .toc .label { font-size: 12px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 8px; }
+  .toc ul, .otp ul { list-style: none; padding: 0; margin: 0; }
+  .toc li, .otp li { margin: 0; }
+  .toc a { display: block; padding: 4px 0 4px 12px; border-left: 1px solid var(--line); color: var(--muted); text-decoration: none; }
+  .toc a:hover { color: var(--ink); border-left-color: var(--ink); }
+  .otp { display: none; }
+  @media (min-width: 1200px) {
+    .wrap.layout { max-width: 1320px; grid-template-columns: 220px minmax(0, 760px) 200px; gap: 48px; }
+    .toc { position: sticky; top: 24px; align-self: start; max-height: calc(100vh - 48px); overflow: auto; }
+  }
+  @media (max-width: 1199px) {
+    .toc { display: none; }
+    .otp { display: block; max-width: 68ch; border: 1px solid var(--line); border-radius: 6px; margin: 0 0 24px; }
+    .otp summary { min-height: 44px; display: flex; align-items: center; padding: 0 16px; font-size: 14px; font-weight: 500; cursor: pointer; }
+    .otp ul { padding: 0 16px 12px; }
+    .otp a { display: block; padding: 10px 0; color: var(--ink); text-decoration: none; font-size: 15px; }
+  }
+  .table-wrap {
+    overflow-x: auto; margin: 16px 0 20px; -webkit-overflow-scrolling: touch;
+    /* Edge shadows that show only when there is more table to scroll to. */
+    background:
+      linear-gradient(to right, #fff 30%, rgba(255,255,255,0)) 0 0,
+      linear-gradient(to left, #fff 30%, rgba(255,255,255,0)) 100% 0,
+      radial-gradient(farthest-side at 0 50%, rgba(31,41,51,.16), rgba(31,41,51,0)) 0 0,
+      radial-gradient(farthest-side at 100% 50%, rgba(31,41,51,.16), rgba(31,41,51,0)) 100% 0;
+    background-repeat: no-repeat;
+    background-size: 40px 100%, 40px 100%, 14px 100%, 14px 100%;
+    background-attachment: local, local, scroll, scroll;
+  }
+  td code { overflow-wrap: break-word; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-weight: 500; color: var(--muted); font-size: 14px; border-bottom-color: var(--ink); }
+  th:first-child, td:first-child { padding-left: 0; }
+  blockquote { margin: 16px 0; padding: 10px 16px; border-left: 4px solid var(--ink); background: var(--soft); border-radius: 4px; }
+  blockquote p:last-child { margin: 0; }
+  .pagefoot { max-width: 760px; margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--line); }
+  .prevnext { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .prevnext a { display: block; border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; text-decoration: none; font-weight: 500; }
+  .prevnext a:hover { border-color: var(--ink); }
+  .prevnext a span { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+  .prevnext .next { text-align: right; grid-column: 2; }
+  .edit { margin-top: 20px; font-size: 14px; color: var(--muted); }
+  .edit a { color: var(--muted); }
+  footer { padding: 32px 0 48px; color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); }
+  footer a { color: var(--muted); }
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: minmax(0, 1fr); gap: 0; padding-top: 0; }
+    .side { display: none; }
+    .mnav { display: block; border-bottom: 1px solid var(--line); margin: 0 -20px 28px; padding: 0 20px; }
+    .mnav summary { cursor: pointer; padding: 14px 0; min-height: 44px; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+    .mnav summary::-webkit-details-marker { display: none; }
+    .mnav summary::after { content: "+"; font-size: 20px; font-weight: 400; color: var(--ink); }
+    .mnav[open] summary::after { content: "\2212"; }
+    .mnav summary b { color: var(--ink); font-weight: 500; text-transform: none; letter-spacing: 0; font-size: 15px; margin-left: 6px; }
+    .mnav ul { margin: 0 0 12px; }
+    .mnav li a { margin-left: 0; padding: 11px 12px; }
+  }
+  @media (max-width: 640px) {
+    body { font-size: 16px; }
+    h1 { font-size: 30px; }
+    h2 { font-size: 22px; margin-top: 36px; }
+    nav a.hide-sm { display: none; }
+    .copy { min-height: 44px; min-width: 72px; }
+    th, td { padding: 9px 8px; font-size: 14px; }
+    /* Wide tables become stacked cards; each cell shows its column name. */
+    .table-wrap.wide { background: none; overflow: visible; }
+    .table-wrap.wide thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .table-wrap.wide tr, .table-wrap.wide td { display: block; }
+    .table-wrap.wide tr { padding: 12px 0; border-bottom: 1px solid var(--line); }
+    .table-wrap.wide td { border: 0; padding: 4px 0; font-size: 15px; }
+    .table-wrap.wide td::before { content: attr(data-label); display: block; font-size: 12px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 2px; }
+    .table-wrap.wide td:first-child { font-weight: 700; }
+    .table-wrap.wide td:first-child::before { display: none; }
+    .prevnext { grid-template-columns: 1fr; }
+    .prevnext .next { grid-column: 1; }
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="../">OSS-DLP</a>
+    <nav>
+      <a class="hide-sm" href="../#how">How it works</a>
+      <a class="hide-sm" href="../#self-host">Self-host</a>
+      <a href="start.html" aria-current="page">Docs</a>
+      <a href="https://github.com/Harshil-Jani/oss-dlp">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap layout">
+  <aside class="side" aria-label="Docs">
+    <div class="label">Docs</div>
+    <nav>
+<ul>
+<li><a href="start.html">Start here</a></li>
+<li><a href="deploy.html">Install on a server</a></li>
+<li><a href="slack.html">Connect Slack</a></li>
+<li><a href="telegram.html">Connect Telegram</a></li>
+<li><a href="admin.html">Use the dashboard</a></li>
+<li><a href="detection.html" aria-current="page">What it detects</a></li>
+<li><a href="troubleshooting.html">Troubleshooting</a></li>
+<li><a href="demo.html">Try the demo</a></li>
+</ul>
+    </nav>
+  </aside>
+  <main>
+    <details class="mnav">
+      <summary><span>Docs<b>What it detects</b></span></summary>
+      <nav aria-label="Docs">
+<ul>
+<li><a href="start.html">Start here</a></li>
+<li><a href="deploy.html">Install on a server</a></li>
+<li><a href="slack.html">Connect Slack</a></li>
+<li><a href="telegram.html">Connect Telegram</a></li>
+<li><a href="admin.html">Use the dashboard</a></li>
+<li><a href="detection.html" aria-current="page">What it detects</a></li>
+<li><a href="troubleshooting.html">Troubleshooting</a></li>
+<li><a href="demo.html">Try the demo</a></li>
+</ul>
+      </nav>
+    </details>
+    <article>
+<h1 id="detection-rules">Detection rules</h1>
+<p>The scanner (<code>ossdlp/scanner/</code>) is a plain library with no network access.
+<code>scan(text)</code> returns findings with entity type, span, confidence (<code>high</code> / <code>low</code>) and a
+masked preview. Raw values never leave the process except as an HMAC fingerprint.</p>
+<details class="otp">
+<summary>On this page (5 sections)</summary>
+<ul>
+<li><a href="#confidence">Confidence</a></li>
+<li><a href="#noise-cuts">Noise cuts</a></li>
+<li><a href="#masking">Masking</a></li>
+<li><a href="#fingerprints">Fingerprints</a></li>
+<li><a href="#not-yet-covered">Not yet covered</a></li>
+</ul>
+</details>
+<h2 id="confidence">Confidence<a class="headerlink" href="#confidence" title="Link to this section">#</a></h2>
+<div class="table-wrap wide"><table>
+<thead>
+<tr>
+<th>Entity</th>
+<th>Reported when</th>
+<th>High confidence when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Entity">AWS access key id</td>
+<td data-label="Reported when"><code>AKIA</code>/<code>ASIA</code>/<code>ABIA</code>/<code>ACCA</code>/<code>A3T.</code> + 16 chars of <code><span class="nw">A-Z2-7</span></code>; AWS doc sample keys ending <code>EXAMPLE</code> are skipped</td>
+<td data-label="High confidence when">always</td>
+</tr>
+<tr>
+<td data-label="Entity">AWS secret access key</td>
+<td data-label="Reported when">40 base64 chars right after a context phrase (<code>aws ... secret</code>, <code>secret access key</code>, <code>aws_secret_access_key</code>)</td>
+<td data-label="High confidence when">always (no context = not reported)</td>
+</tr>
+<tr>
+<td data-label="Entity">GitHub token</td>
+<td data-label="Reported when"><code>ghp_</code> / <code>gho_</code> + 36, <code>github_pat_</code> + 82</td>
+<td data-label="High confidence when">always</td>
+</tr>
+<tr>
+<td data-label="Entity">Stripe key</td>
+<td data-label="Reported when"><code>sk_live_</code> / <code>rk_live_</code> (test keys are ignored)</td>
+<td data-label="High confidence when">always</td>
+</tr>
+<tr>
+<td data-label="Entity">Slack token</td>
+<td data-label="Reported when"><code><span class="nw">xoxb-</span></code>, <code><span class="nw">xoxa-</span></code>, <code><span class="nw">xoxp-</span></code>, <code><span class="nw">xoxr-</span></code>, <code><span class="nw">xoxs-</span></code> + digits + body</td>
+<td data-label="High confidence when">always</td>
+</tr>
+<tr>
+<td data-label="Entity">Private key</td>
+<td data-label="Reported when">full PEM <code>BEGIN ... PRIVATE KEY</code> to <code>END ... PRIVATE KEY</code> block</td>
+<td data-label="High confidence when">always</td>
+</tr>
+<tr>
+<td data-label="Entity">DB URL with password</td>
+<td data-label="Reported when">postgres, mysql, mariadb, mongodb, redis, amqp, mssql URLs with <code>user:password@</code>; placeholders (<code>password</code>, <code>${VAR}</code>, <code>&lt;pw&gt;</code>, <code>****</code>) skipped</td>
+<td data-label="High confidence when">always</td>
+</tr>
+<tr>
+<td data-label="Entity">JWT</td>
+<td data-label="Reported when"><code>eyJ...</code> three-part token</td>
+<td data-label="High confidence when">always</td>
+</tr>
+<tr>
+<td data-label="Entity">Aadhaar</td>
+<td data-label="Reported when">12 digits, first digit 2-9, <strong>Verhoeff checksum passes</strong></td>
+<td data-label="High confidence when">written as <code>XXXX XXXX XXXX</code> / <code><span class="nw">XXXX-XXXX-XXXX</span></code>, or a context word (aadhaar, aadhar, uid, uidai, enrolment, आधार) within 40 chars</td>
+</tr>
+<tr>
+<td data-label="Entity">PAN</td>
+<td data-label="Reported when"><code>AAAAA9999A</code> with a valid 4th-character holder type (A B C F G H J L P T K)</td>
+<td data-label="High confidence when">always</td>
+</tr>
+<tr>
+<td data-label="Entity">Card number</td>
+<td data-label="Reported when">13-19 digits, <strong>Luhn passes</strong>, first digit 2-6 (major networks)</td>
+<td data-label="High confidence when">usual grouping (4-4-4-4, 4-6-5, ...) or a context word (card, credit, debit, visa, cvv, expiry, ...) within 40 chars</td>
+</tr>
+</tbody>
+</table>
+</div><p>A failed checksum means <strong>no finding at all</strong>, not a low one. Otherwise roughly every
+order id would alert the admin.</p>
+<h2 id="noise-cuts">Noise cuts<a class="headerlink" href="#noise-cuts" title="Link to this section">#</a></h2>
+<ul>
+<li>Digit runs are matched on whole numbers only: a 12-digit Aadhaar is never pulled out of
+  a longer number or a card, and <code>ORD123...</code> style ids are skipped.</li>
+<li>A bare 12-digit number that looks like <code>91</code> + a mobile number (<code><span class="nw">91[6-9]</span></code> + 9 digits) is
+  skipped unless grouped or next to an Aadhaar context word.</li>
+<li>Numbers right after <code>+</code> are treated as phone numbers.</li>
+<li>Card candidates starting 0, 1, 7, 8 or 9 are skipped (this also drops 13-digit
+  millisecond timestamps), as are <code>YYYYMMDDhhmmss</code> timestamps and single repeated digits.</li>
+<li>Where two findings overlap, the high-confidence one wins, then the longer one.</li>
+</ul>
+<p>About 1 in 10 random 12-digit numbers starting 2-9 passes Verhoeff by chance. Those come out
+as <strong>low</strong> confidence (admin alert only, never deleted) unless grouped or next to a context
+word.</p>
+<h2 id="masking">Masking<a class="headerlink" href="#masking" title="Link to this section">#</a></h2>
+<p>Masks keep at most the last 4 characters:</p>
+<ul>
+<li>tokens keep their public prefix: <code>AKIA************WXYZ</code> (repost uses <code>AKIA****WXYZ</code>)</li>
+<li>ID numbers keep separators: <code>XXXX XXXX 0124</code>, <code>XXXXXX234F</code></li>
+<li>connection URLs hide the password only: <code>postgres://app:****@db.internal:5432</code></li>
+<li>private keys show the header only: <code><span class="nw">-----BEGIN</span> RSA PRIVATE <span class="nw">KEY-----</span> [redacted]</code></li>
+</ul>
+<h2 id="fingerprints">Fingerprints<a class="headerlink" href="#fingerprints" title="Link to this section">#</a></h2>
+<p>The audit log stores <code><span class="nw">HMAC-SHA256(OSSDLP_HMAC_KEY,</span> value)</code>. Aadhaar and card numbers are
+fingerprinted digits-only and PAN upper-cased, so the same number written two ways gives
+one fingerprint. A plain hash would not be safe: there are only about 10^12 Aadhaar-shaped
+numbers, which can be hashed through in hours.</p>
+<h2 id="not-yet-covered">Not yet covered<a class="headerlink" href="#not-yet-covered" title="Link to this section">#</a></h2>
+<p>GSTIN, UPI ids, IFSC, bank account numbers, voter id, passport, phone numbers as a
+reportable entity, generic high-entropy strings, files and images.</p>
+    </article>
+    <div class="pagefoot">
+      <nav class="prevnext" aria-label="Previous and next page">
+<a class="prev" href="admin.html"><span>Previous</span>Use the dashboard</a>
+<a class="next" href="troubleshooting.html"><span>Next</span>Troubleshooting</a>
+      </nav>
+      <p class="edit"><a href="https://github.com/Harshil-Jani/oss-dlp/edit/main/docs/DETECTION.md">Edit this page on GitHub</a> &middot; <a href="https://github.com/Harshil-Jani/oss-dlp/blob/main/docs/DETECTION.md">View the markdown</a></p>
+    </div>
+  </main>
+<aside class="toc" aria-label="On this page">
+<div class="label">On this page</div>
+<ul>
+<li><a href="#confidence">Confidence</a></li>
+<li><a href="#noise-cuts">Noise cuts</a></li>
+<li><a href="#masking">Masking</a></li>
+<li><a href="#fingerprints">Fingerprints</a></li>
+<li><a href="#not-yet-covered">Not yet covered</a></li>
+</ul>
+</aside>
+</div>
+
+<footer>
+  <div class="wrap">
+    <a href="https://github.com/Harshil-Jani/oss-dlp">github.com/Harshil-Jani/oss-dlp</a> &middot; AGPL-3.0
+  </div>
+</footer>
+
+<script>
+  document.querySelectorAll('.codebox .copy').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var pre = b.parentNode.querySelector('pre');
+      var text = pre.innerText.replace(/\n$/, '');
+      var done = function (label) {
+        b.textContent = label;
+        setTimeout(function () { b.textContent = 'Copy'; }, 2500);
+      };
+      var fail = function () {
+        var r = document.createRange();
+        r.selectNodeContents(pre);
+        var sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(r);
+        done('Press Ctrl+C');
+      };
+      if (!navigator.clipboard) { fail(); return; }
+      navigator.clipboard.writeText(text).then(function () { done('Copied'); }).catch(fail);
+    });
+  });
+</script>
+</body>
+</html>

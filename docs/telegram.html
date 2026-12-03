@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Telegram connector | OSS-DLP docs</title>
+<meta name="description" content="Connect OSS-DLP to Telegram groups: create the bot, make it an admin with Delete messages, and configure alerts.">
+<link rel="canonical" href="https://harshil-jani.github.io/oss-dlp/docs/telegram.html">
+<link rel="icon" href="../assets/brand/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/brand/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="../assets/brand/icon-512.png">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Telegram connector | OSS-DLP docs">
+<meta property="og:description" content="Connect OSS-DLP to Telegram groups: create the bot, make it an admin with Delete messages, and configure alerts.">
+<meta property="og:url" content="https://harshil-jani.github.io/oss-dlp/docs/telegram.html">
+<meta property="og:image" content="https://harshil-jani.github.io/oss-dlp/assets/brand/social-card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,300;0,400;0,500;0,700;0,900;1,400&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #1f2933;
+    --muted: #52606d;
+    --line: #d9dee3;
+    --bg: #ffffff;
+    --soft: #f5f7f8;
+    --accent: #1f2933;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; scroll-padding-top: 16px; }
+  body {
+    margin: 0;
+    font-family: 'Roboto', sans-serif;
+    font-size: 17px;
+    line-height: 1.6;
+    color: var(--ink);
+    background: var(--bg);
+  }
+  a { color: var(--ink); }
+  .wrap { max-width: 1160px; margin: 0 auto; padding: 0 20px; }
+  header.top { border-bottom: 1px solid var(--line); }
+  header.top .wrap { display: flex; align-items: center; justify-content: space-between; height: 60px; }
+  .logo { font-weight: 900; font-size: 18px; letter-spacing: 0.2px; color: var(--ink); text-decoration: none; }
+  header nav a { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); text-decoration: none; margin-left: 20px; font-size: 15px; }
+  header nav a:hover, header nav a[aria-current] { color: var(--ink); }
+  .layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 56px; padding-top: 40px; padding-bottom: 64px; }
+  .layout > * { min-width: 0; }
+  .side { position: sticky; top: 24px; align-self: start; }
+  .side .label, .mnav summary { font-size: 13px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; }
+  .side ul, .mnav ul { list-style: none; padding: 0; margin: 10px 0 0; }
+  .side li a, .mnav li a { display: block; padding: 7px 12px; margin-left: -12px; border-radius: 6px; color: var(--muted); text-decoration: none; font-size: 15px; }
+  .side li a:hover, .mnav li a:hover { color: var(--ink); background: var(--soft); }
+  .side li a[aria-current], .mnav li a[aria-current] { color: var(--ink); background: var(--soft); font-weight: 500; }
+  .mnav { display: none; }
+  article { max-width: 760px; min-width: 0; }
+  article > p, article > ul, article > ol, article > blockquote { max-width: 68ch; }
+  h1 { font-size: 40px; line-height: 1.15; font-weight: 900; margin: 0 0 20px; }
+  h2 { font-size: 26px; line-height: 1.25; font-weight: 700; margin: 44px 0 12px; padding-top: 20px; border-top: 1px solid var(--line); }
+  h3 { font-size: 19px; line-height: 1.3; font-weight: 700; margin: 30px 0 8px; }
+  h4 { font-size: 17px; font-weight: 700; margin: 24px 0 6px; }
+  .headerlink { margin-left: 8px; color: var(--muted); text-decoration: none; font-weight: 400; opacity: 0; }
+  h2:hover .headerlink, h3:hover .headerlink, h4:hover .headerlink, .headerlink:focus { opacity: 1; }
+  p { margin: 0 0 14px; }
+  ul, ol { padding-left: 24px; margin: 0 0 14px; }
+  li { margin-bottom: 6px; }
+  li > ul, li > ol { margin: 6px 0 0; }
+  li.task { list-style: none; position: relative; margin-left: -24px; padding-left: 28px; }
+  li.task input { position: absolute; left: 0; top: 5px; margin: 0; width: 16px; height: 16px; accent-color: var(--ink); }
+  strong { font-weight: 700; }
+  code, pre { font-family: 'Roboto Mono', ui-monospace, monospace; font-size: 14px; }
+  code { background: var(--soft); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+  pre {
+    background: var(--soft); border: 1px solid var(--line); border-radius: 6px;
+    padding: 14px 16px; overflow-x: auto; margin: 0; white-space: pre; line-height: 1.55;
+  }
+  .nw { white-space: nowrap; }
+  pre code { background: none; padding: 0; overflow-wrap: normal; }
+  /* The Copy button is a tab above the block, so it never covers code. */
+  .codebox { margin: 16px 0; display: flex; flex-direction: column; }
+  .copy {
+    position: static; align-self: flex-end; margin: 0 0 -1px; min-height: 32px; padding: 0 12px;
+    font-family: 'Roboto', sans-serif; font-size: 13px; font-weight: 500;
+    border: 1px solid var(--line); border-bottom: 0; border-radius: 6px 6px 0 0;
+    background: var(--soft); color: var(--ink); cursor: pointer;
+  }
+  .copy:hover { border-color: var(--ink); border-bottom: 0; }
+  .codebox pre {
+    padding-right: 16px; border-top-right-radius: 0;
+    /* Edge shadows that show only when a long line scrolls. */
+    background:
+      linear-gradient(to right, #f5f7f8 30%, rgba(245,247,248,0)) 0 0,
+      linear-gradient(to left, #f5f7f8 30%, rgba(245,247,248,0)) 100% 0,
+      radial-gradient(farthest-side at 0 50%, rgba(31,41,51,.16), rgba(31,41,51,0)) 0 0,
+      radial-gradient(farthest-side at 100% 50%, rgba(31,41,51,.16), rgba(31,41,51,0)) 100% 0,
+      #f5f7f8;
+    background-repeat: no-repeat;
+    background-size: 40px 100%, 40px 100%, 14px 100%, 14px 100%, auto;
+    background-attachment: local, local, scroll, scroll, scroll;
+  }
+  /* On this page: right rail on wide screens, a fold-out list under the title otherwise. */
+  .toc { font-size: 14px; }
+  .toc .label { font-size: 12px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 8px; }
+  .toc ul, .otp ul { list-style: none; padding: 0; margin: 0; }
+  .toc li, .otp li { margin: 0; }
+  .toc a { display: block; padding: 4px 0 4px 12px; border-left: 1px solid var(--line); color: var(--muted); text-decoration: none; }
+  .toc a:hover { color: var(--ink); border-left-color: var(--ink); }
+  .otp { display: none; }
+  @media (min-width: 1200px) {
+    .wrap.layout { max-width: 1320px; grid-template-columns: 220px minmax(0, 760px) 200px; gap: 48px; }
+    .toc { position: sticky; top: 24px; align-self: start; max-height: calc(100vh - 48px); overflow: auto; }
+  }
+  @media (max-width: 1199px) {
+    .toc { display: none; }
+    .otp { display: block; max-width: 68ch; border: 1px solid var(--line); border-radius: 6px; margin: 0 0 24px; }
+    .otp summary { min-height: 44px; display: flex; align-items: center; padding: 0 16px; font-size: 14px; font-weight: 500; cursor: pointer; }
+    .otp ul { padding: 0 16px 12px; }
+    .otp a { display: block; padding: 10px 0; color: var(--ink); text-decoration: none; font-size: 15px; }
+  }
+  .table-wrap {
+    overflow-x: auto; margin: 16px 0 20px; -webkit-overflow-scrolling: touch;
+    /* Edge shadows that show only when there is more table to scroll to. */
+    background:
+      linear-gradient(to right, #fff 30%, rgba(255,255,255,0)) 0 0,
+      linear-gradient(to left, #fff 30%, rgba(255,255,255,0)) 100% 0,
+      radial-gradient(farthest-side at 0 50%, rgba(31,41,51,.16), rgba(31,41,51,0)) 0 0,
+      radial-gradient(farthest-side at 100% 50%, rgba(31,41,51,.16), rgba(31,41,51,0)) 100% 0;
+    background-repeat: no-repeat;
+    background-size: 40px 100%, 40px 100%, 14px 100%, 14px 100%;
+    background-attachment: local, local, scroll, scroll;
+  }
+  td code { overflow-wrap: break-word; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-weight: 500; color: var(--muted); font-size: 14px; border-bottom-color: var(--ink); }
+  th:first-child, td:first-child { padding-left: 0; }
+  blockquote { margin: 16px 0; padding: 10px 16px; border-left: 4px solid var(--ink); background: var(--soft); border-radius: 4px; }
+  blockquote p:last-child { margin: 0; }
+  .pagefoot { max-width: 760px; margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--line); }
+  .prevnext { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .prevnext a { display: block; border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; text-decoration: none; font-weight: 500; }
+  .prevnext a:hover { border-color: var(--ink); }
+  .prevnext a span { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+  .prevnext .next { text-align: right; grid-column: 2; }
+  .edit { margin-top: 20px; font-size: 14px; color: var(--muted); }
+  .edit a { color: var(--muted); }
+  footer { padding: 32px 0 48px; color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); }
+  footer a { color: var(--muted); }
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: minmax(0, 1fr); gap: 0; padding-top: 0; }
+    .side { display: none; }
+    .mnav { display: block; border-bottom: 1px solid var(--line); margin: 0 -20px 28px; padding: 0 20px; }
+    .mnav summary { cursor: pointer; padding: 14px 0; min-height: 44px; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+    .mnav summary::-webkit-details-marker { display: none; }
+    .mnav summary::after { content: "+"; font-size: 20px; font-weight: 400; color: var(--ink); }
+    .mnav[open] summary::after { content: "\2212"; }
+    .mnav summary b { color: var(--ink); font-weight: 500; text-transform: none; letter-spacing: 0; font-size: 15px; margin-left: 6px; }
+    .mnav ul { margin: 0 0 12px; }
+    .mnav li a { margin-left: 0; padding: 11px 12px; }
+  }
+  @media (max-width: 640px) {
+    body { font-size: 16px; }
+    h1 { font-size: 30px; }
+    h2 { font-size: 22px; margin-top: 36px; }
+    nav a.hide-sm { display: none; }
+    .copy { min-height: 44px; min-width: 72px; }
+    th, td { padding: 9px 8px; font-size: 14px; }
+    /* Wide tables become stacked cards; each cell shows its column name. */
+    .table-wrap.wide { background: none; overflow: visible; }
+    .table-wrap.wide thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .table-wrap.wide tr, .table-wrap.wide td { display: block; }
+    .table-wrap.wide tr { padding: 12px 0; border-bottom: 1px solid var(--line); }
+    .table-wrap.wide td { border: 0; padding: 4px 0; font-size: 15px; }
+    .table-wrap.wide td::before { content: attr(data-label); display: block; font-size: 12px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 2px; }
+    .table-wrap.wide td:first-child { font-weight: 700; }
+    .table-wrap.wide td:first-child::before { display: none; }
+    .prevnext { grid-template-columns: 1fr; }
+    .prevnext .next { grid-column: 1; }
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="../">OSS-DLP</a>
+    <nav>
+      <a class="hide-sm" href="../#how">How it works</a>
+      <a class="hide-sm" href="../#self-host">Self-host</a>
+      <a href="start.html" aria-current="page">Docs</a>
+      <a href="https://github.com/Harshil-Jani/oss-dlp">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap layout">
+  <aside class="side" aria-label="Docs">
+    <div class="label">Docs</div>
+    <nav>
+<ul>
+<li><a href="start.html">Start here</a></li>
+<li><a href="deploy.html">Install on a server</a></li>
+<li><a href="slack.html">Connect Slack</a></li>
+<li><a href="telegram.html" aria-current="page">Connect Telegram</a></li>
+<li><a href="admin.html">Use the dashboard</a></li>
+<li><a href="detection.html">What it detects</a></li>
+<li><a href="troubleshooting.html">Troubleshooting</a></li>
+<li><a href="demo.html">Try the demo</a></li>
+</ul>
+    </nav>
+  </aside>
+  <main>
+    <details class="mnav">
+      <summary><span>Docs<b>Connect Telegram</b></span></summary>
+      <nav aria-label="Docs">
+<ul>
+<li><a href="start.html">Start here</a></li>
+<li><a href="deploy.html">Install on a server</a></li>
+<li><a href="slack.html">Connect Slack</a></li>
+<li><a href="telegram.html" aria-current="page">Connect Telegram</a></li>
+<li><a href="admin.html">Use the dashboard</a></li>
+<li><a href="detection.html">What it detects</a></li>
+<li><a href="troubleshooting.html">Troubleshooting</a></li>
+<li><a href="demo.html">Try the demo</a></li>
+</ul>
+      </nav>
+    </details>
+    <article>
+<h1 id="telegram-connector">Telegram connector</h1>
+<p><strong>Status: live, early release.</strong> In groups where the bot is an admin, it deletes a message that
+contains a secret or an ID number and posts a masked notice in its place.</p>
+<details class="otp">
+<summary>On this page (7 sections)</summary>
+<ul>
+<li><a href="#capabilities">Capabilities</a></li>
+<li><a href="#permissions-and-why-each-is-needed">Permissions and why each is needed</a></li>
+<li><a href="#setup">Setup</a></li>
+<li><a href="#config">Config</a></li>
+<li><a href="#actions">Actions</a></li>
+<li><a href="#limits">Limits</a></li>
+<li><a href="#troubleshooting">Troubleshooting</a></li>
+</ul>
+</details>
+<p>Tested in a real Telegram group: the message was deleted and the notice posted. The private note
+to the author only arrives once that person has sent <code>/start</code> to the bot.</p>
+<h2 id="capabilities">Capabilities<a class="headerlink" href="#capabilities" title="Link to this section">#</a></h2>
+<div class="table-wrap"><table>
+<tbody>
+<tr>
+<td>Detect</td>
+<td><code>poll</code>: long polling with <code>getUpdates</code> (new messages and edited messages). No public URL</td>
+</tr>
+<tr>
+<td>Where</td>
+<td>Groups and supergroups where the bot is an admin, including forum topics and captions on photos, videos and files</td>
+</tr>
+<tr>
+<td>Action on a match</td>
+<td><code>delete_notice</code>: delete the message, post a masked notice in the same chat or topic</td>
+</tr>
+<tr>
+<td>Also</td>
+<td>A private note to the author with what to rotate (only if they have started a chat with the bot), a notice to the admin chat, encrypted vault copy, audit row</td>
+</tr>
+<tr>
+<td>Restore</td>
+<td>Not supported yet. Unlock in the dashboard or with <code>ossdlp vault unlock</code> still works</td>
+</tr>
+<tr>
+<td>Not covered</td>
+<td>Private chats between other people, channels, messages older than 48 hours, files themselves (only their captions), messages sent before the bot started</td>
+</tr>
+</tbody>
+</table>
+</div><h2 id="permissions-and-why-each-is-needed">Permissions and why each is needed<a class="headerlink" href="#permissions-and-why-each-is-needed" title="Link to this section">#</a></h2>
+<div class="table-wrap wide"><table>
+<thead>
+<tr>
+<th>Token or role</th>
+<th>Scope or permission</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Token or role">Bot token</td>
+<td data-label="Scope or permission">(from @BotFather)</td>
+<td data-label="Why">Read group messages and send notices</td>
+</tr>
+<tr>
+<td data-label="Token or role">Group admin right</td>
+<td data-label="Scope or permission">Delete messages</td>
+<td data-label="Why">Telegram lets a bot delete other people's messages only as an admin with this right</td>
+</tr>
+<tr>
+<td data-label="Token or role">Group admin</td>
+<td data-label="Scope or permission">(being an admin at all)</td>
+<td data-label="Why">Admin bots receive every message, even with privacy mode on. A non-admin bot with privacy mode on only sees commands and replies to it</td>
+</tr>
+</tbody>
+</table>
+</div><p>Nothing else is needed. The bot does not need the right to ban users, pin, or invite.</p>
+<h2 id="setup">Setup<a class="headerlink" href="#setup" title="Link to this section">#</a></h2>
+<p>About 10 minutes.</p>
+<h3 id="1-create-the-bot">1. Create the bot<a class="headerlink" href="#1-create-the-bot" title="Link to this section">#</a></h3>
+<ol>
+<li>In Telegram, open <strong>@BotFather</strong> and send <code>/newbot</code>. Pick a name and a username.</li>
+<li>Copy the token it gives you into <code>.env</code> as <code>TELEGRAM_BOT_TOKEN</code>.</li>
+<li>Add the bot to your group.</li>
+<li>Make it an admin: group settings, <strong>Administrators</strong>, <strong>Add admin</strong>, pick the bot, and turn on
+   <strong>Delete messages</strong>. Other rights can stay off.</li>
+</ol>
+<h3 id="2-configure">2. Configure<a class="headerlink" href="#2-configure" title="Link to this section">#</a></h3>
+<p>Edit the <code>telegram:</code> section in <code>ossdlp.yaml</code> (<code>init.sh</code> copies it from the example):</p>
+<div class="codebox"><button class="copy" type="button" aria-live="polite">Copy</button><pre><code class="language-yaml">telegram:
+  mode: auto            # auto | alert | off, for every group the bot is in
+  admin_chat: null      # chat id for alerts and removal notices, or null
+  chats:                # per-chat overrides, keyed by chat id
+    &quot;-1001234567890&quot;: alert
+</code></pre></div>
+<p>The <code>vault_expiry_days</code> key at the top of the file applies to Telegram too.</p>
+<h3 id="3-run">3. Run<a class="headerlink" href="#3-run" title="Link to this section">#</a></h3>
+<p>With Docker, from the repo root (server guide: <a href="deploy.html">Install on a server</a>):</p>
+<div class="codebox"><button class="copy" type="button" aria-live="polite">Copy</button><pre><code class="language-bash">docker compose --profile telegram up -d
+docker compose logs -f telegram
+</code></pre></div>
+<p>Without Docker:</p>
+<div class="codebox"><button class="copy" type="button" aria-live="polite">Copy</button><pre><code class="language-bash">set -a; source .env; set +a
+uv run ossdlp telegram --config ossdlp.yaml
+</code></pre></div>
+<p>The log should show <code>telegram bot @&lt;username&gt; (id ...), default mode auto</code>.</p>
+<h3 id="4-test">4. Test<a class="headerlink" href="#4-test" title="Link to this section">#</a></h3>
+<p>Post <code>AKIA</code> followed by 16 characters from <code><span class="nw">A-Z</span></code> and <code><span class="nw">2-7</span></code> in the group. The message should
+disappear and this should appear in its place:</p>
+<div class="codebox"><button class="copy" type="button" aria-live="polite">Copy</button><pre><code class="language-text">[OSS-DLP] Removed a message from Asha: it contained an AWS key AKIA****WXYZ.
+</code></pre></div>
+<h2 id="config">Config<a class="headerlink" href="#config" title="Link to this section">#</a></h2>
+<h3 id="environment">Environment<a class="headerlink" href="#environment" title="Link to this section">#</a></h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Required</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Key"><code>TELEGRAM_BOT_TOKEN</code></td>
+<td data-label="Required">Yes</td>
+<td data-label="What it is">Bot token from @BotFather</td>
+</tr>
+<tr>
+<td data-label="Key"><code>OSSDLP_VAULT_KEY</code></td>
+<td data-label="Required">Yes</td>
+<td data-label="What it is">Vault encryption key (<code>ossdlp keygen</code>)</td>
+</tr>
+<tr>
+<td data-label="Key"><code>OSSDLP_HMAC_KEY</code></td>
+<td data-label="Required">Yes</td>
+<td data-label="What it is">Fingerprint secret (<code>ossdlp keygen</code>)</td>
+</tr>
+<tr>
+<td data-label="Key"><code>OSSDLP_DB_PATH</code></td>
+<td data-label="Required">No</td>
+<td data-label="What it is">SQLite file, shared with the other connectors</td>
+</tr>
+</tbody>
+</table>
+</div><h3 id="config-file">Config file<a class="headerlink" href="#config-file" title="Link to this section">#</a></h3>
+<div class="table-wrap wide"><table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Default</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Key"><code>telegram.mode</code></td>
+<td data-label="Default"><code>auto</code></td>
+<td data-label="What it does"><code>auto</code>: high-confidence finds are removed, low-confidence finds alert. <code>alert</code>: everything only alerts. <code>off</code>: ignored</td>
+</tr>
+<tr>
+<td data-label="Key"><code>telegram.admin_chat</code></td>
+<td data-label="Default">none</td>
+<td data-label="What it does">Chat id for alerts and removal notices. If empty, alerts are only written to the audit log</td>
+</tr>
+<tr>
+<td data-label="Key"><code>telegram.chats</code></td>
+<td data-label="Default">empty</td>
+<td data-label="What it does">Mode per chat id. Quote ids, write <code>"off"</code> in quotes</td>
+</tr>
+</tbody>
+</table>
+</div><p>To find a chat id: add the bot, post a message, and look for <code>chat_id</code> in the OSS-DLP log, or
+in the dashboard Connectors card under "Chats seen" once something has been found there.</p>
+<h2 id="actions">Actions<a class="headerlink" href="#actions" title="Link to this section">#</a></h2>
+<p>For a high-confidence find in an <code>auto</code> chat, in this order:</p>
+<ol>
+<li><strong>Vault.</strong> The full message is encrypted and stored.</li>
+<li><strong>Delete.</strong> <code>deleteMessage</code> with the bot.</li>
+<li><strong>Notice.</strong> In the same chat, in the same forum topic if there is one:
+   <code><span class="nw">[OSS-DLP]</span> Removed a message from &lt;first name&gt;: it contained an AWS key AKIA****WXYZ.</code></li>
+<li><strong>Private note.</strong> The bot messages the author what to rotate. Telegram only lets a bot
+   message people who have started a chat with it; for anyone else this step is skipped and
+   logged (<code>dm_skipped</code> in the audit row).</li>
+<li><strong>Admin chat.</strong> If <code>admin_chat</code> is set, it gets who, which chat, what, and the vault id.</li>
+<li><strong>Audit.</strong> One row per finding: <code>tool = telegram</code>, <code>workspace</code> and <code>channel</code> = chat id,
+   masked value plus keyed fingerprint, never the raw value.</li>
+</ol>
+<p>If the delete fails (the bot is not an admin with Delete messages, or the message is older than
+48 hours), nothing is announced as removed. The vault copy is dropped, the admin chat (if set)
+gets Telegram's error, and the audit row says <code>delete_failed</code>.</p>
+<p>Edits count: an edit that adds a secret is handled like a new message. Each (chat, message,
+edit time) is handled once, even if Telegram sends the update again.</p>
+<p>Low-confidence finds, and every find in an <code>alert</code> chat, post only to the admin chat, with an
+"Open message" link for supergroups. With no admin chat set, nothing is posted.</p>
+<h2 id="limits">Limits<a class="headerlink" href="#limits" title="Link to this section">#</a></h2>
+<ol>
+<li><strong>Acts after posting.</strong> People in the group can see the message for a moment.</li>
+<li><strong>Needs admin with Delete messages.</strong> Without it, every removal fails and is reported.</li>
+<li><strong>48 hours.</strong> Telegram does not let bots delete messages older than that.</li>
+<li><strong>Groups only.</strong> Private chats between people and channels are not covered.</li>
+</ol>
+<p>By design:</p>
+<ul>
+<li>The private note goes only to authors who have sent <code>/start</code> to the bot.</li>
+<li>Messages from other bots are never seen (Telegram does not deliver them to bots).</li>
+<li>Restore from the vault is not available for Telegram yet.</li>
+</ul>
+<h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Link to this section">#</a></h2>
+<div class="table-wrap wide"><table>
+<thead>
+<tr>
+<th>You see</th>
+<th>Cause</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="You see"><code>missing environment variable: TELEGRAM_BOT_TOKEN</code></td>
+<td data-label="Cause">Token not in the environment</td>
+<td data-label="Fix">Put it in <code>.env</code>, then <code>set <span class="nw">-a;</span> source .env; set +a</code></td>
+</tr>
+<tr>
+<td data-label="You see"><code>409 Conflict: another poller or a webhook is active for this bot</code></td>
+<td data-label="Cause">Another copy is running, or a webhook is set</td>
+<td data-label="Fix">Stop the other copy, or delete the webhook (<code>deleteWebhook</code>)</td>
+</tr>
+<tr>
+<td data-label="You see">Admin chat says <code>message can't be deleted</code></td>
+<td data-label="Cause">Older than 48 hours, or the bot lacks Delete messages</td>
+<td data-label="Fix">Make the bot an admin with Delete messages</td>
+</tr>
+<tr>
+<td data-label="You see">Nothing happens in a group</td>
+<td data-label="Cause">The bot is not an admin (privacy mode hides messages) or the chat is <code>off</code></td>
+<td data-label="Fix">Make it an admin; check <code>telegram.chats</code></td>
+</tr>
+<tr>
+<td data-label="You see"><code>dm_skipped</code> in the audit log</td>
+<td data-label="Cause">The author never started a chat with the bot</td>
+<td data-label="Fix">Ask people to open the bot and press Start once</td>
+</tr>
+</tbody>
+</table>
+</div>
+    </article>
+    <div class="pagefoot">
+      <nav class="prevnext" aria-label="Previous and next page">
+<a class="prev" href="slack.html"><span>Previous</span>Connect Slack</a>
+<a class="next" href="admin.html"><span>Next</span>Use the dashboard</a>
+      </nav>
+      <p class="edit"><a href="https://github.com/Harshil-Jani/oss-dlp/edit/main/docs/connectors/telegram.md">Edit this page on GitHub</a> &middot; <a href="https://github.com/Harshil-Jani/oss-dlp/blob/main/docs/connectors/telegram.md">View the markdown</a></p>
+    </div>
+  </main>
+<aside class="toc" aria-label="On this page">
+<div class="label">On this page</div>
+<ul>
+<li><a href="#capabilities">Capabilities</a></li>
+<li><a href="#permissions-and-why-each-is-needed">Permissions and why each is needed</a></li>
+<li><a href="#setup">Setup</a></li>
+<li><a href="#config">Config</a></li>
+<li><a href="#actions">Actions</a></li>
+<li><a href="#limits">Limits</a></li>
+<li><a href="#troubleshooting">Troubleshooting</a></li>
+</ul>
+</aside>
+</div>
+
+<footer>
+  <div class="wrap">
+    <a href="https://github.com/Harshil-Jani/oss-dlp">github.com/Harshil-Jani/oss-dlp</a> &middot; AGPL-3.0
+  </div>
+</footer>
+
+<script>
+  document.querySelectorAll('.codebox .copy').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var pre = b.parentNode.querySelector('pre');
+      var text = pre.innerText.replace(/\n$/, '');
+      var done = function (label) {
+        b.textContent = label;
+        setTimeout(function () { b.textContent = 'Copy'; }, 2500);
+      };
+      var fail = function () {
+        var r = document.createRange();
+        r.selectNodeContents(pre);
+        var sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(r);
+        done('Press Ctrl+C');
+      };
+      if (!navigator.clipboard) { fail(); return; }
+      navigator.clipboard.writeText(text).then(function () { done('Copied'); }).catch(fail);
+    });
+  });
+</script>
+</body>
+</html>

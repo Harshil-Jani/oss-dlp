@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo | OSS-DLP docs</title>
+<meta name="description" content="Try the OSS-DLP dashboard with fake data in one command, no Slack or Telegram tokens needed.">
+<link rel="canonical" href="https://harshil-jani.github.io/oss-dlp/docs/demo.html">
+<link rel="icon" href="../assets/brand/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/brand/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="../assets/brand/icon-512.png">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Demo | OSS-DLP docs">
+<meta property="og:description" content="Try the OSS-DLP dashboard with fake data in one command, no Slack or Telegram tokens needed.">
+<meta property="og:url" content="https://harshil-jani.github.io/oss-dlp/docs/demo.html">
+<meta property="og:image" content="https://harshil-jani.github.io/oss-dlp/assets/brand/social-card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,300;0,400;0,500;0,700;0,900;1,400&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #1f2933;
+    --muted: #52606d;
+    --line: #d9dee3;
+    --bg: #ffffff;
+    --soft: #f5f7f8;
+    --accent: #1f2933;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; scroll-padding-top: 16px; }
+  body {
+    margin: 0;
+    font-family: 'Roboto', sans-serif;
+    font-size: 17px;
+    line-height: 1.6;
+    color: var(--ink);
+    background: var(--bg);
+  }
+  a { color: var(--ink); }
+  .wrap { max-width: 1160px; margin: 0 auto; padding: 0 20px; }
+  header.top { border-bottom: 1px solid var(--line); }
+  header.top .wrap { display: flex; align-items: center; justify-content: space-between; height: 60px; }
+  .logo { font-weight: 900; font-size: 18px; letter-spacing: 0.2px; color: var(--ink); text-decoration: none; }
+  header nav a { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); text-decoration: none; margin-left: 20px; font-size: 15px; }
+  header nav a:hover, header nav a[aria-current] { color: var(--ink); }
+  .layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 56px; padding-top: 40px; padding-bottom: 64px; }
+  .layout > * { min-width: 0; }
+  .side { position: sticky; top: 24px; align-self: start; }
+  .side .label, .mnav summary { font-size: 13px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; }
+  .side ul, .mnav ul { list-style: none; padding: 0; margin: 10px 0 0; }
+  .side li a, .mnav li a { display: block; padding: 7px 12px; margin-left: -12px; border-radius: 6px; color: var(--muted); text-decoration: none; font-size: 15px; }
+  .side li a:hover, .mnav li a:hover { color: var(--ink); background: var(--soft); }
+  .side li a[aria-current], .mnav li a[aria-current] { color: var(--ink); background: var(--soft); font-weight: 500; }
+  .mnav { display: none; }
+  article { max-width: 760px; min-width: 0; }
+  article > p, article > ul, article > ol, article > blockquote { max-width: 68ch; }
+  h1 { font-size: 40px; line-height: 1.15; font-weight: 900; margin: 0 0 20px; }
+  h2 { font-size: 26px; line-height: 1.25; font-weight: 700; margin: 44px 0 12px; padding-top: 20px; border-top: 1px solid var(--line); }
+  h3 { font-size: 19px; line-height: 1.3; font-weight: 700; margin: 30px 0 8px; }
+  h4 { font-size: 17px; font-weight: 700; margin: 24px 0 6px; }
+  .headerlink { margin-left: 8px; color: var(--muted); text-decoration: none; font-weight: 400; opacity: 0; }
+  h2:hover .headerlink, h3:hover .headerlink, h4:hover .headerlink, .headerlink:focus { opacity: 1; }
+  p { margin: 0 0 14px; }
+  ul, ol { padding-left: 24px; margin: 0 0 14px; }
+  li { margin-bottom: 6px; }
+  li > ul, li > ol { margin: 6px 0 0; }
+  li.task { list-style: none; position: relative; margin-left: -24px; padding-left: 28px; }
+  li.task input { position: absolute; left: 0; top: 5px; margin: 0; width: 16px; height: 16px; accent-color: var(--ink); }
+  strong { font-weight: 700; }
+  code, pre { font-family: 'Roboto Mono', ui-monospace, monospace; font-size: 14px; }
+  code { background: var(--soft); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+  pre {
+    background: var(--soft); border: 1px solid var(--line); border-radius: 6px;
+    padding: 14px 16px; overflow-x: auto; margin: 0; white-space: pre; line-height: 1.55;
+  }
+  .nw { white-space: nowrap; }
+  pre code { background: none; padding: 0; overflow-wrap: normal; }
+  /* The Copy button is a tab above the block, so it never covers code. */
+  .codebox { margin: 16px 0; display: flex; flex-direction: column; }
+  .copy {
+    position: static; align-self: flex-end; margin: 0 0 -1px; min-height: 32px; padding: 0 12px;
+    font-family: 'Roboto', sans-serif; font-size: 13px; font-weight: 500;
+    border: 1px solid var(--line); border-bottom: 0; border-radius: 6px 6px 0 0;
+    background: var(--soft); color: var(--ink); cursor: pointer;
+  }
+  .copy:hover { border-color: var(--ink); border-bottom: 0; }
+  .codebox pre {
+    padding-right: 16px; border-top-right-radius: 0;
+    /* Edge shadows that show only when a long line scrolls. */
+    background:
+      linear-gradient(to right, #f5f7f8 30%, rgba(245,247,248,0)) 0 0,
+      linear-gradient(to left, #f5f7f8 30%, rgba(245,247,248,0)) 100% 0,
+      radial-gradient(farthest-side at 0 50%, rgba(31,41,51,.16), rgba(31,41,51,0)) 0 0,
+      radial-gradient(farthest-side at 100% 50%, rgba(31,41,51,.16), rgba(31,41,51,0)) 100% 0,
+      #f5f7f8;
+    background-repeat: no-repeat;
+    background-size: 40px 100%, 40px 100%, 14px 100%, 14px 100%, auto;
+    background-attachment: local, local, scroll, scroll, scroll;
+  }
+  /* On this page: right rail on wide screens, a fold-out list under the title otherwise. */
+  .toc { font-size: 14px; }
+  .toc .label { font-size: 12px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 8px; }
+  .toc ul, .otp ul { list-style: none; padding: 0; margin: 0; }
+  .toc li, .otp li { margin: 0; }
+  .toc a { display: block; padding: 4px 0 4px 12px; border-left: 1px solid var(--line); color: var(--muted); text-decoration: none; }
+  .toc a:hover { color: var(--ink); border-left-color: var(--ink); }
+  .otp { display: none; }
+  @media (min-width: 1200px) {
+    .wrap.layout { max-width: 1320px; grid-template-columns: 220px minmax(0, 760px) 200px; gap: 48px; }
+    .toc { position: sticky; top: 24px; align-self: start; max-height: calc(100vh - 48px); overflow: auto; }
+  }
+  @media (max-width: 1199px) {
+    .toc { display: none; }
+    .otp { display: block; max-width: 68ch; border: 1px solid var(--line); border-radius: 6px; margin: 0 0 24px; }
+    .otp summary { min-height: 44px; display: flex; align-items: center; padding: 0 16px; font-size: 14px; font-weight: 500; cursor: pointer; }
+    .otp ul { padding: 0 16px 12px; }
+    .otp a { display: block; padding: 10px 0; color: var(--ink); text-decoration: none; font-size: 15px; }
+  }
+  .table-wrap {
+    overflow-x: auto; margin: 16px 0 20px; -webkit-overflow-scrolling: touch;
+    /* Edge shadows that show only when there is more table to scroll to. */
+    background:
+      linear-gradient(to right, #fff 30%, rgba(255,255,255,0)) 0 0,
+      linear-gradient(to left, #fff 30%, rgba(255,255,255,0)) 100% 0,
+      radial-gradient(farthest-side at 0 50%, rgba(31,41,51,.16), rgba(31,41,51,0)) 0 0,
+      radial-gradient(farthest-side at 100% 50%, rgba(31,41,51,.16), rgba(31,41,51,0)) 100% 0;
+    background-repeat: no-repeat;
+    background-size: 40px 100%, 40px 100%, 14px 100%, 14px 100%;
+    background-attachment: local, local, scroll, scroll;
+  }
+  td code { overflow-wrap: break-word; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-weight: 500; color: var(--muted); font-size: 14px; border-bottom-color: var(--ink); }
+  th:first-child, td:first-child { padding-left: 0; }
+  blockquote { margin: 16px 0; padding: 10px 16px; border-left: 4px solid var(--ink); background: var(--soft); border-radius: 4px; }
+  blockquote p:last-child { margin: 0; }
+  .pagefoot { max-width: 760px; margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--line); }
+  .prevnext { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .prevnext a { display: block; border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; text-decoration: none; font-weight: 500; }
+  .prevnext a:hover { border-color: var(--ink); }
+  .prevnext a span { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+  .prevnext .next { text-align: right; grid-column: 2; }
+  .edit { margin-top: 20px; font-size: 14px; color: var(--muted); }
+  .edit a { color: var(--muted); }
+  footer { padding: 32px 0 48px; color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); }
+  footer a { color: var(--muted); }
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: minmax(0, 1fr); gap: 0; padding-top: 0; }
+    .side { display: none; }
+    .mnav { display: block; border-bottom: 1px solid var(--line); margin: 0 -20px 28px; padding: 0 20px; }
+    .mnav summary { cursor: pointer; padding: 14px 0; min-height: 44px; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+    .mnav summary::-webkit-details-marker { display: none; }
+    .mnav summary::after { content: "+"; font-size: 20px; font-weight: 400; color: var(--ink); }
+    .mnav[open] summary::after { content: "\2212"; }
+    .mnav summary b { color: var(--ink); font-weight: 500; text-transform: none; letter-spacing: 0; font-size: 15px; margin-left: 6px; }
+    .mnav ul { margin: 0 0 12px; }
+    .mnav li a { margin-left: 0; padding: 11px 12px; }
+  }
+  @media (max-width: 640px) {
+    body { font-size: 16px; }
+    h1 { font-size: 30px; }
+    h2 { font-size: 22px; margin-top: 36px; }
+    nav a.hide-sm { display: none; }
+    .copy { min-height: 44px; min-width: 72px; }
+    th, td { padding: 9px 8px; font-size: 14px; }
+    /* Wide tables become stacked cards; each cell shows its column name. */
+    .table-wrap.wide { background: none; overflow: visible; }
+    .table-wrap.wide thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .table-wrap.wide tr, .table-wrap.wide td { display: block; }
+    .table-wrap.wide tr { padding: 12px 0; border-bottom: 1px solid var(--line); }
+    .table-wrap.wide td { border: 0; padding: 4px 0; font-size: 15px; }
+    .table-wrap.wide td::before { content: attr(data-label); display: block; font-size: 12px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 2px; }
+    .table-wrap.wide td:first-child { font-weight: 700; }
+    .table-wrap.wide td:first-child::before { display: none; }
+    .prevnext { grid-template-columns: 1fr; }
+    .prevnext .next { grid-column: 1; }
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="../">OSS-DLP</a>
+    <nav>
+      <a class="hide-sm" href="../#how">How it works</a>
+      <a class="hide-sm" href="../#self-host">Self-host</a>
+      <a href="start.html" aria-current="page">Docs</a>
+      <a href="https://github.com/Harshil-Jani/oss-dlp">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap layout">
+  <aside class="side" aria-label="Docs">
+    <div class="label">Docs</div>
+    <nav>
+<ul>
+<li><a href="start.html">Start here</a></li>
+<li><a href="deploy.html">Install on a server</a></li>
+<li><a href="slack.html">Connect Slack</a></li>
+<li><a href="telegram.html">Connect Telegram</a></li>
+<li><a href="admin.html">Use the dashboard</a></li>
+<li><a href="detection.html">What it detects</a></li>
+<li><a href="troubleshooting.html">Troubleshooting</a></li>
+<li><a href="demo.html" aria-current="page">Try the demo</a></li>
+</ul>
+    </nav>
+  </aside>
+  <main>
+    <details class="mnav">
+      <summary><span>Docs<b>Try the demo</b></span></summary>
+      <nav aria-label="Docs">
+<ul>
+<li><a href="start.html">Start here</a></li>
+<li><a href="deploy.html">Install on a server</a></li>
+<li><a href="slack.html">Connect Slack</a></li>
+<li><a href="telegram.html">Connect Telegram</a></li>
+<li><a href="admin.html">Use the dashboard</a></li>
+<li><a href="detection.html">What it detects</a></li>
+<li><a href="troubleshooting.html">Troubleshooting</a></li>
+<li><a href="demo.html" aria-current="page">Try the demo</a></li>
+</ul>
+      </nav>
+    </details>
+    <article>
+<h1 id="demo">Demo</h1>
+<p>Show OSS-DLP to anyone in seconds. No Slack or Telegram tokens, no keys to generate.</p>
+<details class="otp">
+<summary>On this page (3 sections)</summary>
+<ul>
+<li><a href="#options">Options</a></li>
+<li><a href="#what-is-in-it">What is in it</a></li>
+<li><a href="#everything-is-fake">Everything is fake</a></li>
+</ul>
+</details>
+<p>With Docker, from a clone of the repo:</p>
+<div class="codebox"><button class="copy" type="button" aria-live="polite">Copy</button><pre><code class="language-bash">docker compose --profile demo up
+</code></pre></div>
+<p>Without Docker (needs <a href="https://docs.astral.sh/uv/">uv</a>):</p>
+<div class="codebox"><button class="copy" type="button" aria-live="polite">Copy</button><pre><code class="language-bash">uv run ossdlp demo
+</code></pre></div>
+<p>It builds a throwaway store, fills it with fake findings, and serves the admin dashboard at
+<strong><a href="http://127.0.0.1:8788">http://127.0.0.1:8788</a></strong> (8788, so it never clashes with a live install on 8787). There is no
+password. Press Ctrl+C to stop; the demo data is deleted.</p>
+<p>Without Docker, the dashboard UI must be built once (<code>cd admin &amp;&amp; npm ci &amp;&amp; npm run build</code>);
+without it the API still runs and <code>/</code> says how to build it. The Docker image already has it.</p>
+<h2 id="options">Options<a class="headerlink" href="#options" title="Link to this section">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Option</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Option"><code><span class="nw">--simulate</span></code></td>
+<td data-label="What it does">Adds a new fake finding about every 10 seconds, so the dashboard looks alive</td>
+</tr>
+<tr>
+<td data-label="Option"><code><span class="nw">--no-open</span></code></td>
+<td data-label="What it does">Do not open the browser</td>
+</tr>
+<tr>
+<td data-label="Option"><code><span class="nw">--data</span> DIR</code></td>
+<td data-label="What it does">Keep the demo store in <code>DIR</code> instead of a temp folder (not deleted on exit)</td>
+</tr>
+<tr>
+<td data-label="Option"><code><span class="nw">--port</span> N</code></td>
+<td data-label="What it does">Port, default <code>8788</code></td>
+</tr>
+<tr>
+<td data-label="Option"><code><span class="nw">--host</span> H</code></td>
+<td data-label="What it does">Must be localhost (<code>127.0.0.1</code>, <code>localhost</code>, <code>::1</code>). Anything else is refused, because the demo has no password</td>
+</tr>
+</tbody>
+</table>
+</div><h2 id="what-is-in-it">What is in it<a class="headerlink" href="#what-is-in-it" title="Link to this section">#</a></h2>
+<ul>
+<li>About 40 findings over the last 14 days, made by running the real Slack and Telegram
+  connectors over invented messages, so every row looks exactly like a live install.</li>
+<li>Slack: <code>#engineering</code>, <code>#support</code> (alert only), <code>#payments</code>, <code>#devops</code>, the admin's own DM and
+  a DM. Telegram: "Ops India" and "Support L2" (alert only).</li>
+<li>Every entity type: AWS key, GitHub token, Stripe key, Slack token, private key, database
+  URL, JWT, PAN, Aadhaar, card number. Removals, alerts, and two failed deletes.</li>
+<li>Vault entries with fake originals, an access log with three unlocks (with reasons) and one
+  failed login, and the hourly purge.</li>
+<li>A blue <strong>Demo data</strong> strip on every page (and on the sign-in card), a <strong>Demo data</strong> tag next to
+  the logo, and <code># DEMO DATA</code> as the first line of every CSV export.</li>
+</ul>
+<h2 id="everything-is-fake">Everything is fake<a class="headerlink" href="#everything-is-fake" title="Link to this section">#</a></h2>
+<ul>
+<li>Keys carry <code>DEMO</code> / <code>FAKE</code> markers (for example <code>AKIADEMOFAKEKEY2...</code>, <code>ghp_DEMOfake...</code>).</li>
+<li>Card numbers are the public test numbers (<code>4111 1111 1111 1111</code>, <code>5555 5555 5555 4444</code>,
+  <code>4242 4242 4242 4242</code>). Aadhaar numbers start with <code>9999</code> and only have a valid checksum.
+  PANs start with <code>FAKP</code>.</li>
+<li>People are "Asha (demo)", "Ravi (demo)" and so on. The failed login comes from
+  <code>203.0.113.7</code>, an address reserved for documentation.</li>
+<li>Keys for the store are random and live only in memory, so the demo vault cannot be opened
+  after the demo stops.</li>
+</ul>
+    </article>
+    <div class="pagefoot">
+      <nav class="prevnext" aria-label="Previous and next page">
+<a class="prev" href="troubleshooting.html"><span>Previous</span>Troubleshooting</a>
+      </nav>
+      <p class="edit"><a href="https://github.com/Harshil-Jani/oss-dlp/edit/main/docs/DEMO.md">Edit this page on GitHub</a> &middot; <a href="https://github.com/Harshil-Jani/oss-dlp/blob/main/docs/DEMO.md">View the markdown</a></p>
+    </div>
+  </main>
+<aside class="toc" aria-label="On this page">
+<div class="label">On this page</div>
+<ul>
+<li><a href="#options">Options</a></li>
+<li><a href="#what-is-in-it">What is in it</a></li>
+<li><a href="#everything-is-fake">Everything is fake</a></li>
+</ul>
+</aside>
+</div>
+
+<footer>
+  <div class="wrap">
+    <a href="https://github.com/Harshil-Jani/oss-dlp">github.com/Harshil-Jani/oss-dlp</a> &middot; AGPL-3.0
+  </div>
+</footer>
+
+<script>
+  document.querySelectorAll('.codebox .copy').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var pre = b.parentNode.querySelector('pre');
+      var text = pre.innerText.replace(/\n$/, '');
+      var done = function (label) {
+        b.textContent = label;
+        setTimeout(function () { b.textContent = 'Copy'; }, 2500);
+      };
+      var fail = function () {
+        var r = document.createRange();
+        r.selectNodeContents(pre);
+        var sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(r);
+        done('Press Ctrl+C');
+      };
+      if (!navigator.clipboard) { fail(); return; }
+      navigator.clipboard.writeText(text).then(function () { done('Copied'); }).catch(fail);
+    });
+  });
+</script>
+</body>
+</html>

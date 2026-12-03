@@ -1,0 +1,585 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Set up OSS-DLP for your company | OSS-DLP docs</title>
+<meta name="description" content="Set up OSS-DLP for your company&#x27;s Slack and Telegram on your own server, step by step, in 30 to 60 minutes.">
+<link rel="canonical" href="https://harshil-jani.github.io/oss-dlp/docs/start.html">
+<link rel="icon" href="../assets/brand/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/brand/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="../assets/brand/icon-512.png">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Set up OSS-DLP for your company | OSS-DLP docs">
+<meta property="og:description" content="Set up OSS-DLP for your company&#x27;s Slack and Telegram on your own server, step by step, in 30 to 60 minutes.">
+<meta property="og:url" content="https://harshil-jani.github.io/oss-dlp/docs/start.html">
+<meta property="og:image" content="https://harshil-jani.github.io/oss-dlp/assets/brand/social-card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,300;0,400;0,500;0,700;0,900;1,400&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #1f2933;
+    --muted: #52606d;
+    --line: #d9dee3;
+    --bg: #ffffff;
+    --soft: #f5f7f8;
+    --accent: #1f2933;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; scroll-padding-top: 16px; }
+  body {
+    margin: 0;
+    font-family: 'Roboto', sans-serif;
+    font-size: 17px;
+    line-height: 1.6;
+    color: var(--ink);
+    background: var(--bg);
+  }
+  a { color: var(--ink); }
+  .wrap { max-width: 1160px; margin: 0 auto; padding: 0 20px; }
+  header.top { border-bottom: 1px solid var(--line); }
+  header.top .wrap { display: flex; align-items: center; justify-content: space-between; height: 60px; }
+  .logo { font-weight: 900; font-size: 18px; letter-spacing: 0.2px; color: var(--ink); text-decoration: none; }
+  header nav a { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); text-decoration: none; margin-left: 20px; font-size: 15px; }
+  header nav a:hover, header nav a[aria-current] { color: var(--ink); }
+  .layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 56px; padding-top: 40px; padding-bottom: 64px; }
+  .layout > * { min-width: 0; }
+  .side { position: sticky; top: 24px; align-self: start; }
+  .side .label, .mnav summary { font-size: 13px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; }
+  .side ul, .mnav ul { list-style: none; padding: 0; margin: 10px 0 0; }
+  .side li a, .mnav li a { display: block; padding: 7px 12px; margin-left: -12px; border-radius: 6px; color: var(--muted); text-decoration: none; font-size: 15px; }
+  .side li a:hover, .mnav li a:hover { color: var(--ink); background: var(--soft); }
+  .side li a[aria-current], .mnav li a[aria-current] { color: var(--ink); background: var(--soft); font-weight: 500; }
+  .mnav { display: none; }
+  article { max-width: 760px; min-width: 0; }
+  article > p, article > ul, article > ol, article > blockquote { max-width: 68ch; }
+  h1 { font-size: 40px; line-height: 1.15; font-weight: 900; margin: 0 0 20px; }
+  h2 { font-size: 26px; line-height: 1.25; font-weight: 700; margin: 44px 0 12px; padding-top: 20px; border-top: 1px solid var(--line); }
+  h3 { font-size: 19px; line-height: 1.3; font-weight: 700; margin: 30px 0 8px; }
+  h4 { font-size: 17px; font-weight: 700; margin: 24px 0 6px; }
+  .headerlink { margin-left: 8px; color: var(--muted); text-decoration: none; font-weight: 400; opacity: 0; }
+  h2:hover .headerlink, h3:hover .headerlink, h4:hover .headerlink, .headerlink:focus { opacity: 1; }
+  p { margin: 0 0 14px; }
+  ul, ol { padding-left: 24px; margin: 0 0 14px; }
+  li { margin-bottom: 6px; }
+  li > ul, li > ol { margin: 6px 0 0; }
+  li.task { list-style: none; position: relative; margin-left: -24px; padding-left: 28px; }
+  li.task input { position: absolute; left: 0; top: 5px; margin: 0; width: 16px; height: 16px; accent-color: var(--ink); }
+  strong { font-weight: 700; }
+  code, pre { font-family: 'Roboto Mono', ui-monospace, monospace; font-size: 14px; }
+  code { background: var(--soft); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+  pre {
+    background: var(--soft); border: 1px solid var(--line); border-radius: 6px;
+    padding: 14px 16px; overflow-x: auto; margin: 0; white-space: pre; line-height: 1.55;
+  }
+  .nw { white-space: nowrap; }
+  pre code { background: none; padding: 0; overflow-wrap: normal; }
+  /* The Copy button is a tab above the block, so it never covers code. */
+  .codebox { margin: 16px 0; display: flex; flex-direction: column; }
+  .copy {
+    position: static; align-self: flex-end; margin: 0 0 -1px; min-height: 32px; padding: 0 12px;
+    font-family: 'Roboto', sans-serif; font-size: 13px; font-weight: 500;
+    border: 1px solid var(--line); border-bottom: 0; border-radius: 6px 6px 0 0;
+    background: var(--soft); color: var(--ink); cursor: pointer;
+  }
+  .copy:hover { border-color: var(--ink); border-bottom: 0; }
+  .codebox pre {
+    padding-right: 16px; border-top-right-radius: 0;
+    /* Edge shadows that show only when a long line scrolls. */
+    background:
+      linear-gradient(to right, #f5f7f8 30%, rgba(245,247,248,0)) 0 0,
+      linear-gradient(to left, #f5f7f8 30%, rgba(245,247,248,0)) 100% 0,
+      radial-gradient(farthest-side at 0 50%, rgba(31,41,51,.16), rgba(31,41,51,0)) 0 0,
+      radial-gradient(farthest-side at 100% 50%, rgba(31,41,51,.16), rgba(31,41,51,0)) 100% 0,
+      #f5f7f8;
+    background-repeat: no-repeat;
+    background-size: 40px 100%, 40px 100%, 14px 100%, 14px 100%, auto;
+    background-attachment: local, local, scroll, scroll, scroll;
+  }
+  /* On this page: right rail on wide screens, a fold-out list under the title otherwise. */
+  .toc { font-size: 14px; }
+  .toc .label { font-size: 12px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 8px; }
+  .toc ul, .otp ul { list-style: none; padding: 0; margin: 0; }
+  .toc li, .otp li { margin: 0; }
+  .toc a { display: block; padding: 4px 0 4px 12px; border-left: 1px solid var(--line); color: var(--muted); text-decoration: none; }
+  .toc a:hover { color: var(--ink); border-left-color: var(--ink); }
+  .otp { display: none; }
+  @media (min-width: 1200px) {
+    .wrap.layout { max-width: 1320px; grid-template-columns: 220px minmax(0, 760px) 200px; gap: 48px; }
+    .toc { position: sticky; top: 24px; align-self: start; max-height: calc(100vh - 48px); overflow: auto; }
+  }
+  @media (max-width: 1199px) {
+    .toc { display: none; }
+    .otp { display: block; max-width: 68ch; border: 1px solid var(--line); border-radius: 6px; margin: 0 0 24px; }
+    .otp summary { min-height: 44px; display: flex; align-items: center; padding: 0 16px; font-size: 14px; font-weight: 500; cursor: pointer; }
+    .otp ul { padding: 0 16px 12px; }
+    .otp a { display: block; padding: 10px 0; color: var(--ink); text-decoration: none; font-size: 15px; }
+  }
+  .table-wrap {
+    overflow-x: auto; margin: 16px 0 20px; -webkit-overflow-scrolling: touch;
+    /* Edge shadows that show only when there is more table to scroll to. */
+    background:
+      linear-gradient(to right, #fff 30%, rgba(255,255,255,0)) 0 0,
+      linear-gradient(to left, #fff 30%, rgba(255,255,255,0)) 100% 0,
+      radial-gradient(farthest-side at 0 50%, rgba(31,41,51,.16), rgba(31,41,51,0)) 0 0,
+      radial-gradient(farthest-side at 100% 50%, rgba(31,41,51,.16), rgba(31,41,51,0)) 100% 0;
+    background-repeat: no-repeat;
+    background-size: 40px 100%, 40px 100%, 14px 100%, 14px 100%;
+    background-attachment: local, local, scroll, scroll;
+  }
+  td code { overflow-wrap: break-word; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-weight: 500; color: var(--muted); font-size: 14px; border-bottom-color: var(--ink); }
+  th:first-child, td:first-child { padding-left: 0; }
+  blockquote { margin: 16px 0; padding: 10px 16px; border-left: 4px solid var(--ink); background: var(--soft); border-radius: 4px; }
+  blockquote p:last-child { margin: 0; }
+  .pagefoot { max-width: 760px; margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--line); }
+  .prevnext { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .prevnext a { display: block; border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; text-decoration: none; font-weight: 500; }
+  .prevnext a:hover { border-color: var(--ink); }
+  .prevnext a span { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+  .prevnext .next { text-align: right; grid-column: 2; }
+  .edit { margin-top: 20px; font-size: 14px; color: var(--muted); }
+  .edit a { color: var(--muted); }
+  footer { padding: 32px 0 48px; color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); }
+  footer a { color: var(--muted); }
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: minmax(0, 1fr); gap: 0; padding-top: 0; }
+    .side { display: none; }
+    .mnav { display: block; border-bottom: 1px solid var(--line); margin: 0 -20px 28px; padding: 0 20px; }
+    .mnav summary { cursor: pointer; padding: 14px 0; min-height: 44px; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+    .mnav summary::-webkit-details-marker { display: none; }
+    .mnav summary::after { content: "+"; font-size: 20px; font-weight: 400; color: var(--ink); }
+    .mnav[open] summary::after { content: "\2212"; }
+    .mnav summary b { color: var(--ink); font-weight: 500; text-transform: none; letter-spacing: 0; font-size: 15px; margin-left: 6px; }
+    .mnav ul { margin: 0 0 12px; }
+    .mnav li a { margin-left: 0; padding: 11px 12px; }
+  }
+  @media (max-width: 640px) {
+    body { font-size: 16px; }
+    h1 { font-size: 30px; }
+    h2 { font-size: 22px; margin-top: 36px; }
+    nav a.hide-sm { display: none; }
+    .copy { min-height: 44px; min-width: 72px; }
+    th, td { padding: 9px 8px; font-size: 14px; }
+    /* Wide tables become stacked cards; each cell shows its column name. */
+    .table-wrap.wide { background: none; overflow: visible; }
+    .table-wrap.wide thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .table-wrap.wide tr, .table-wrap.wide td { display: block; }
+    .table-wrap.wide tr { padding: 12px 0; border-bottom: 1px solid var(--line); }
+    .table-wrap.wide td { border: 0; padding: 4px 0; font-size: 15px; }
+    .table-wrap.wide td::before { content: attr(data-label); display: block; font-size: 12px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 2px; }
+    .table-wrap.wide td:first-child { font-weight: 700; }
+    .table-wrap.wide td:first-child::before { display: none; }
+    .prevnext { grid-template-columns: 1fr; }
+    .prevnext .next { grid-column: 1; }
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="../">OSS-DLP</a>
+    <nav>
+      <a class="hide-sm" href="../#how">How it works</a>
+      <a class="hide-sm" href="../#self-host">Self-host</a>
+      <a href="start.html" aria-current="page">Docs</a>
+      <a href="https://github.com/Harshil-Jani/oss-dlp">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap layout">
+  <aside class="side" aria-label="Docs">
+    <div class="label">Docs</div>
+    <nav>
+<ul>
+<li><a href="start.html" aria-current="page">Start here</a></li>
+<li><a href="deploy.html">Install on a server</a></li>
+<li><a href="slack.html">Connect Slack</a></li>
+<li><a href="telegram.html">Connect Telegram</a></li>
+<li><a href="admin.html">Use the dashboard</a></li>
+<li><a href="detection.html">What it detects</a></li>
+<li><a href="troubleshooting.html">Troubleshooting</a></li>
+<li><a href="demo.html">Try the demo</a></li>
+</ul>
+    </nav>
+  </aside>
+  <main>
+    <details class="mnav">
+      <summary><span>Docs<b>Start here</b></span></summary>
+      <nav aria-label="Docs">
+<ul>
+<li><a href="start.html" aria-current="page">Start here</a></li>
+<li><a href="deploy.html">Install on a server</a></li>
+<li><a href="slack.html">Connect Slack</a></li>
+<li><a href="telegram.html">Connect Telegram</a></li>
+<li><a href="admin.html">Use the dashboard</a></li>
+<li><a href="detection.html">What it detects</a></li>
+<li><a href="troubleshooting.html">Troubleshooting</a></li>
+<li><a href="demo.html">Try the demo</a></li>
+</ul>
+      </nav>
+    </details>
+    <article>
+<h1 id="set-up-oss-dlp-for-your-company">Set up OSS-DLP for your company</h1>
+<p>This guide takes you from nothing to a running OSS-DLP that guards your Slack, and Telegram if
+you use it. Follow the steps in order.</p>
+<details class="otp">
+<summary>On this page (11 sections)</summary>
+<ul>
+<li><a href="#what-you-need">What you need</a></li>
+<li><a href="#the-plan">The plan</a></li>
+<li><a href="#1-install-on-the-server">1. Install on the server</a></li>
+<li><a href="#2-connect-slack">2. Connect Slack</a></li>
+<li><a href="#3-connect-telegram-optional">3. Connect Telegram (optional)</a></li>
+<li><a href="#4-invite-the-bot">4. Invite the bot</a></li>
+<li><a href="#5-test-with-a-fake-key">5. Test with a fake key</a></li>
+<li><a href="#6-open-the-dashboard">6. Open the dashboard</a></li>
+<li><a href="#first-week-alert-mode">First week: alert mode</a></li>
+<li><a href="#handover-checklist">Handover checklist</a></li>
+<li><a href="#want-it-done-for-you">Want it done for you?</a></li>
+</ul>
+</details>
+<h2 id="what-you-need">What you need<a class="headerlink" href="#what-you-need" title="Link to this section">#</a></h2>
+<div class="table-wrap"><table>
+<tbody>
+<tr>
+<td>A Slack owner or admin</td>
+<td>The person who installs the Slack app must be a workspace owner or admin. Only they can delete other people's messages, so their token does the deleting</td>
+</tr>
+<tr>
+<td>A Linux server or VM</td>
+<td>With Docker Engine 24+ and Docker Compose v2.24 or newer. 1 vCPU, 1 GB RAM and 10 GB disk is enough. Ubuntu 22.04 or 24.04 is what the guides use</td>
+</tr>
+<tr>
+<td>Time</td>
+<td>30 to 60 minutes</td>
+</tr>
+<tr>
+<td>Telegram (optional)</td>
+<td>A group where you can add a bot as an admin</td>
+</tr>
+</tbody>
+</table>
+</div><p>You do <strong>not</strong> need a public URL, a domain or any open ports. OSS-DLP connects out to Slack
+and Telegram from your server. The dashboard listens only on the server itself
+(<code>127.0.0.1</code>), and you reach it through an SSH tunnel.</p>
+<h2 id="the-plan">The plan<a class="headerlink" href="#the-plan" title="Link to this section">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Step</th>
+<th>What you do</th>
+<th>Time</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Step">1</td>
+<td data-label="What you do"><a href="#1-install-on-the-server">Install on the server</a></td>
+<td data-label="Time">15 min</td>
+</tr>
+<tr>
+<td data-label="Step">2</td>
+<td data-label="What you do"><a href="#2-connect-slack">Connect Slack</a></td>
+<td data-label="Time">15 min</td>
+</tr>
+<tr>
+<td data-label="Step">3</td>
+<td data-label="What you do"><a href="#3-connect-telegram-optional">Connect Telegram (optional)</a></td>
+<td data-label="Time">10 min</td>
+</tr>
+<tr>
+<td data-label="Step">4</td>
+<td data-label="What you do"><a href="#4-invite-the-bot">Invite the bot</a></td>
+<td data-label="Time">5 min</td>
+</tr>
+<tr>
+<td data-label="Step">5</td>
+<td data-label="What you do"><a href="#5-test-with-a-fake-key">Test with a fake key</a></td>
+<td data-label="Time">5 min</td>
+</tr>
+<tr>
+<td data-label="Step">6</td>
+<td data-label="What you do"><a href="#6-open-the-dashboard">Open the dashboard</a></td>
+<td data-label="Time">5 min</td>
+</tr>
+</tbody>
+</table>
+</div><p>Then run it in alert mode for a week (see <a href="#first-week-alert-mode">First week: alert mode</a>) and
+work through the <a href="#handover-checklist">handover checklist</a>.</p>
+<h2 id="1-install-on-the-server">1. Install on the server<a class="headerlink" href="#1-install-on-the-server" title="Link to this section">#</a></h2>
+<p>About 15 minutes.</p>
+<p>Install Docker, if the server does not have it yet:</p>
+<div class="codebox"><button class="copy" type="button" aria-live="polite">Copy</button><pre><code class="language-bash">curl -fsSL https://get.docker.com | sudo sh
+sudo usermod -aG docker &quot;$USER&quot;
+</code></pre></div>
+<p>Log out and back in, then check the Compose version. It must be v2.24 or newer:</p>
+<div class="codebox"><button class="copy" type="button" aria-live="polite">Copy</button><pre><code class="language-bash">docker compose version
+</code></pre></div>
+<p>Get OSS-DLP and create your keys:</p>
+<div class="codebox"><button class="copy" type="button" aria-live="polite">Copy</button><pre><code class="language-bash">git clone https://github.com/Harshil-Jani/oss-dlp.git
+cd oss-dlp
+./scripts/init.sh
+</code></pre></div>
+<p><code>init.sh</code> creates two files and never overwrites one that already exists:</p>
+<ul>
+<li><code>.env</code> holds your secrets: a new vault key, a new HMAC key (it fingerprints values in the
+  audit log) and the dashboard password.</li>
+<li><code>ossdlp.yaml</code> holds your settings, copied from <code>ossdlp.example.yaml</code>.</li>
+</ul>
+<p>It prints the dashboard password once. Do these two things now:</p>
+<ol>
+<li>Save the dashboard password in your password manager.</li>
+<li>Open <code>.env</code> and copy the <code>OSSDLP_VAULT_KEY</code> line into your password manager too. Without this
+   key, the removed messages in the vault can never be read, by you or anyone else.</li>
+</ol>
+<p>More detail on server sizing, HTTPS and upgrades: <a href="deploy.html">Install on a server</a>.</p>
+<h2 id="2-connect-slack">2. Connect Slack<a class="headerlink" href="#2-connect-slack" title="Link to this section">#</a></h2>
+<p>About 15 minutes. The person who does this must be a Slack workspace owner or admin.</p>
+<h3 id="create-the-app">Create the app<a class="headerlink" href="#create-the-app" title="Link to this section">#</a></h3>
+<ol>
+<li>Open <a href="https://api.slack.com/apps">https://api.slack.com/apps</a> and choose <strong>Create New App</strong>, then <strong>From a manifest</strong>.</li>
+<li>Pick your workspace.</li>
+<li>Paste the contents of <a href="https://github.com/Harshil-Jani/oss-dlp/blob/main/ossdlp/connectors/slack/manifest.yaml"><code>manifest.yaml</code></a> and create the app.</li>
+</ol>
+<h3 id="get-the-three-tokens">Get the three tokens<a class="headerlink" href="#get-the-three-tokens" title="Link to this section">#</a></h3>
+<ol>
+<li>Go to <strong>Basic Information</strong>, then <strong>App-Level Tokens</strong>, then <strong>Generate Token and Scopes</strong>.
+   Add the scope <code>connections:write</code>. Copy the token that starts with <code><span class="nw">xapp-</span></code>.</li>
+<li>Go to <strong>OAuth &amp; Permissions</strong> and click <strong>Install to Workspace</strong>. A workspace owner or admin
+   must click it.</li>
+<li>On the same page, copy the <strong>Bot User OAuth Token</strong> (starts with <code><span class="nw">xoxb-</span></code>) and the
+   <strong>User OAuth Token</strong> (starts with <code><span class="nw">xoxp-</span></code>).</li>
+</ol>
+<p>Open <code>.env</code> on the server and fill in these three lines (they are already there, empty):</p>
+<div class="codebox"><button class="copy" type="button" aria-live="polite">Copy</button><pre><code class="language-bash">SLACK_APP_TOKEN=xapp-...
+SLACK_BOT_TOKEN=xoxb-...
+SLACK_ADMIN_USER_TOKEN=xoxp-...
+</code></pre></div>
+<p>Treat all three like passwords. The <code><span class="nw">xoxp-</span></code> token can delete messages anywhere its owner can.</p>
+<p>The <code><span class="nw">xoxp-</span></code> token also lets OSS-DLP read every DM and group DM the installing admin is in, so
+it can guard them. It never sees DMs that person is not in. Tell the person who installs the app.</p>
+<h3 id="make-an-admin-channel">Make an admin channel<a class="headerlink" href="#make-an-admin-channel" title="Link to this section">#</a></h3>
+<p>OSS-DLP posts its alerts and removal notices to one channel. Create a private channel for it,
+for example <code><span class="nw">#dlp-alerts</span></code>, and add the people who will watch it.</p>
+<p>Find its ID: right-click the channel, choose <strong>View channel details</strong>, and the channel ID is at
+the bottom. It looks like <code>C0123ABCDEF</code>.</p>
+<p>While you are in Slack, also create a channel for testing, for example <code><span class="nw">#dlp-test</span></code>, and note
+its ID.</p>
+<h3 id="set-your-settings">Set your settings<a class="headerlink" href="#set-your-settings" title="Link to this section">#</a></h3>
+<p>Open <code>ossdlp.yaml</code> on the server and replace everything in it with this, using your own channel
+IDs:</p>
+<div class="codebox"><button class="copy" type="button" aria-live="polite">Copy</button><pre><code class="language-yaml">mode: alert
+admin_channel: C0123ABCDEF    # your #dlp-alerts channel
+vault_expiry_days: 7
+restore: notify_author
+dms: alert
+channels:
+  C0456GHIJKL: auto           # your #dlp-test channel
+telegram:
+  mode: alert
+  admin_chat: null
+  chats: {}
+</code></pre></div>
+<p>What this does:</p>
+<ul>
+<li><code>mode: alert</code> means that for now OSS-DLP only reports what it finds to <code><span class="nw">#dlp-alerts</span></code>. Nothing
+  is deleted. See <a href="#first-week-alert-mode">First week: alert mode</a>.</li>
+<li><code>dms: alert</code> means the installing admin's DMs only alert too.</li>
+<li><code>channels</code> sets <code><span class="nw">#dlp-test</span></code> to <code>auto</code>, so you can see a real removal in step 5.</li>
+</ul>
+<p>Every setting is explained in <a href="slack.html#config">Connect Slack</a>.</p>
+<h3 id="start-it">Start it<a class="headerlink" href="#start-it" title="Link to this section">#</a></h3>
+<div class="codebox"><button class="copy" type="button" aria-live="polite">Copy</button><pre><code class="language-bash">docker compose --profile slack up -d
+docker compose logs -f slack
+</code></pre></div>
+<p>The first start takes a few minutes: the OSS-DLP image is not published yet, so Docker builds it
+from your copy of the code. The log should show <code>starting Socket Mode</code>. Press Ctrl+C to stop following the log. OSS-DLP keeps running.</p>
+<p>If the log shows an error instead, see <a href="troubleshooting.html">Troubleshooting</a>.</p>
+<h2 id="3-connect-telegram-optional">3. Connect Telegram (optional)<a class="headerlink" href="#3-connect-telegram-optional" title="Link to this section">#</a></h2>
+<p>About 10 minutes. Skip this step if you only use Slack.</p>
+<ol>
+<li>In Telegram, open <strong>@BotFather</strong> and send <code>/newbot</code>. Pick a name and a username.</li>
+<li>Copy the token it gives you into <code>.env</code> as <code>TELEGRAM_BOT_TOKEN</code>.</li>
+<li>Add the bot to each group you want to guard.</li>
+<li>Make it an admin in each group: group settings, <strong>Administrators</strong>, <strong>Add admin</strong>, pick the
+   bot, and turn on <strong>Delete messages</strong>. Other rights can stay off.</li>
+</ol>
+<p>Start the Telegram connector next to Slack:</p>
+<div class="codebox"><button class="copy" type="button" aria-live="polite">Copy</button><pre><code class="language-bash">docker compose --profile slack --profile telegram up -d
+docker compose logs -f telegram
+</code></pre></div>
+<p>The log should show <code>telegram bot @yourbot</code>.</p>
+<p>For alerts, make a small private group (for example "DLP alerts"), add the bot as an admin, and
+post any normal message there. The log shows a line like
+<code>seeing chat_id <span class="nw">-1001234567890</span> (supergroup)</code>. Every group gets this line once, after its first
+message. Note the number for each group, then put the alerts group's number in <code>ossdlp.yaml</code>:</p>
+<div class="codebox"><button class="copy" type="button" aria-live="polite">Copy</button><pre><code class="language-yaml">telegram:
+  mode: alert
+  admin_chat: &quot;-1001234567890&quot;
+  chats: {}
+</code></pre></div>
+<p>Then restart the connector so it reads the change:</p>
+<div class="codebox"><button class="copy" type="button" aria-live="polite">Copy</button><pre><code class="language-bash">docker compose restart telegram
+</code></pre></div>
+<p>More detail: <a href="telegram.html">Connect Telegram</a>.</p>
+<h2 id="4-invite-the-bot">4. Invite the bot<a class="headerlink" href="#4-invite-the-bot" title="Link to this section">#</a></h2>
+<p>About 5 minutes.</p>
+<p>In Slack, run this in <code><span class="nw">#dlp-alerts</span></code>, in <code><span class="nw">#dlp-test</span></code>, and in every channel you want guarded:</p>
+<div class="codebox"><button class="copy" type="button" aria-live="polite">Copy</button><pre><code class="language-text">/invite @OSS-DLP
+</code></pre></div>
+<p>The bot only sees channels it has been invited to. Also make sure the admin who installed the
+app is a member of each of those channels. Slack lets owners and admins delete messages in
+channels they are part of.</p>
+<p>In Telegram, ask your team to open the bot and press <strong>Start</strong> (or send <code>/start</code>) once. The bot
+can only send its private "rotate this key" note to people who have done this. The notice in the
+group works for everyone either way.</p>
+<h2 id="5-test-with-a-fake-key">5. Test with a fake key<a class="headerlink" href="#5-test-with-a-fake-key" title="Link to this section">#</a></h2>
+<p>About 5 minutes. Use a value that only looks real:</p>
+<ul>
+<li>A fake AWS key: <code>AKIA</code> followed by 16 characters from <code><span class="nw">A-Z</span></code> and <code><span class="nw">2-7</span></code>, for example
+  <code>AKIAZ7QW3RTY5UOP2MNB</code>.</li>
+<li>A fake PAN: <code>ABCPE1234F</code>.</li>
+</ul>
+<p><strong>Slack, alert first.</strong> Post one in any guarded channel other than <code><span class="nw">#dlp-test</span></code>, or in your own
+DM ("notes to self") if you are the admin who installed the app. Nothing is deleted.
+<code><span class="nw">#dlp-alerts</span></code> gets an alert that says "Alert mode: nothing was deleted." This proves the tokens
+and the admin channel work.</p>
+<p><strong>Slack, removal.</strong> Post one in <code><span class="nw">#dlp-test</span></code> (set to <code>auto</code>). Within a few seconds:</p>
+<ol>
+<li>Your message disappears.</li>
+<li>A notice with the value masked takes its place.</li>
+<li>You get a private note, only you can see it, that says what to rotate.</li>
+<li><code><span class="nw">#dlp-alerts</span></code> gets a removal notice.</li>
+</ol>
+<p>If the message stays and <code><span class="nw">#dlp-alerts</span></code> shows a Slack error, check that the admin who installed
+the app is a member of <code><span class="nw">#dlp-test</span></code>.</p>
+<p><strong>Telegram.</strong> Post one in a group the bot guards. In <code>alert</code> mode you get an alert in your admin
+chat and nothing is deleted. To see a removal, set that group to <code>auto</code> with the number you noted
+in step 3, then run <code>docker compose restart telegram</code>:</p>
+<div class="codebox"><button class="copy" type="button" aria-live="polite">Copy</button><pre><code class="language-yaml">telegram:
+  mode: alert
+  admin_chat: &quot;-1001234567890&quot;
+  chats:
+    &quot;-1009876543210&quot;: auto    # your test group
+</code></pre></div>
+<p>If nothing happens, see <a href="troubleshooting.html">Troubleshooting</a>.</p>
+<h2 id="6-open-the-dashboard">6. Open the dashboard<a class="headerlink" href="#6-open-the-dashboard" title="Link to this section">#</a></h2>
+<p>About 5 minutes. The dashboard runs on the server at <code>127.0.0.1:8787</code> and is not reachable from
+outside. From your laptop, open an SSH tunnel:</p>
+<div class="codebox"><button class="copy" type="button" aria-live="polite">Copy</button><pre><code class="language-bash">ssh -L 8787:127.0.0.1:8787 you@your-server
+</code></pre></div>
+<p>Then open <a href="http://127.0.0.1:8787">http://127.0.0.1:8787</a> on your laptop and sign in with the dashboard password from
+step 1. Your test finds should be on the Overview and Findings screens.</p>
+<p>What each screen does: <a href="admin.html">Use the dashboard</a>. To give the dashboard its own web address
+with HTTPS: <a href="deploy.html#5-https-for-the-dashboard-optional">Install on a server</a>.</p>
+<h2 id="first-week-alert-mode">First week: alert mode<a class="headerlink" href="#first-week-alert-mode" title="Link to this section">#</a></h2>
+<p>We recommend one week in <code>alert</code> mode before you let OSS-DLP delete anything.</p>
+<p>During that week:</p>
+<ul>
+<li>Watch <code><span class="nw">#dlp-alerts</span></code> (and the Telegram admin chat). Every alert shows the person, the channel
+  and the masked value.</li>
+<li>Look at the Findings screen in the dashboard. Check that what it flags is really a secret or
+  an ID number in your team's normal messages.</li>
+<li>Tell your team what is coming: messages with keys or ID numbers will be removed and the poster
+  will get a private note.</li>
+</ul>
+<p>When you are happy, change these settings in <code>ossdlp.yaml</code> from <code>alert</code> to <code>auto</code>, and leave
+the rest of the file as it is:</p>
+<div class="codebox"><button class="copy" type="button" aria-live="polite">Copy</button><pre><code class="language-yaml">mode: auto
+dms: auto
+telegram:
+  mode: auto
+</code></pre></div>
+<p><code>dms: auto</code> removes the installing admin's own messages in their DMs. Messages other people send
+them only alert. Keep any channel that should only alert listed under <code>channels</code> as <code>alert</code>.
+Then restart the connectors:</p>
+<div class="codebox"><button class="copy" type="button" aria-live="polite">Copy</button><pre><code class="language-bash">docker compose restart slack telegram
+</code></pre></div>
+<p>Leave out <code>telegram</code> if you did not set it up. In <code>auto</code> mode, finds that OSS-DLP is not sure
+about still only alert. It deletes only when it is sure. See <a href="detection.html">What it detects</a>.</p>
+<h2 id="handover-checklist">Handover checklist<a class="headerlink" href="#handover-checklist" title="Link to this section">#</a></h2>
+<p>Before you call it done, make sure each of these is true:</p>
+<ul>
+<li class="task"><input disabled type="checkbox"> <strong>The vault key and dashboard password are saved.</strong> <code>OSSDLP_VAULT_KEY</code> and
+  <code>OSSDLP_ADMIN_PASSWORD</code> from <code>.env</code> are in a password manager, away from the server. Without
+  the vault key the vault cannot be read, and no one can recover it.</li>
+<li class="task"><input disabled type="checkbox"> <strong>Backups run every day.</strong> Set up the backup command from
+  <a href="deploy.html#6-backups">Install on a server</a> in <code>crontab</code>, and copy the backup folder off the
+  server.</li>
+<li class="task"><input disabled type="checkbox"> <strong>Someone watches the admin channel.</strong> Write down who reads <code><span class="nw">#dlp-alerts</span></code> (and the
+  Telegram admin chat), and who covers when they are away.</li>
+<li class="task"><input disabled type="checkbox"> <strong>The team knows.</strong> People know what the bot does, and Telegram users have pressed Start
+  on the bot.</li>
+<li class="task"><input disabled type="checkbox"> <strong>A date is set to switch to <code>auto</code>,</strong> about one week after the start.</li>
+</ul>
+<h2 id="want-it-done-for-you">Want it done for you?<a class="headerlink" href="#want-it-done-for-you" title="Link to this section">#</a></h2>
+<p>The maintainer can set OSS-DLP up on your server, connect your tools and keep it running, as
+paid work. The code stays the same free code.</p>
+<ul>
+<li>Open an issue titled <strong>Deploy for my team</strong>: <a href="https://github.com/Harshil-Jani/oss-dlp/issues/new?title=Deploy%20for%20my%20team">new issue</a>.</li>
+<li>Or reach out through the <a href="https://github.com/sponsors/Harshil-Jani">GitHub Sponsors page</a>.</li>
+</ul>
+    </article>
+    <div class="pagefoot">
+      <nav class="prevnext" aria-label="Previous and next page">
+<span></span>
+<a class="next" href="deploy.html"><span>Next</span>Install on a server</a>
+      </nav>
+      <p class="edit"><a href="https://github.com/Harshil-Jani/oss-dlp/edit/main/docs/START.md">Edit this page on GitHub</a> &middot; <a href="https://github.com/Harshil-Jani/oss-dlp/blob/main/docs/START.md">View the markdown</a></p>
+    </div>
+  </main>
+<aside class="toc" aria-label="On this page">
+<div class="label">On this page</div>
+<ul>
+<li><a href="#what-you-need">What you need</a></li>
+<li><a href="#the-plan">The plan</a></li>
+<li><a href="#1-install-on-the-server">1. Install on the server</a></li>
+<li><a href="#2-connect-slack">2. Connect Slack</a></li>
+<li><a href="#3-connect-telegram-optional">3. Connect Telegram (optional)</a></li>
+<li><a href="#4-invite-the-bot">4. Invite the bot</a></li>
+<li><a href="#5-test-with-a-fake-key">5. Test with a fake key</a></li>
+<li><a href="#6-open-the-dashboard">6. Open the dashboard</a></li>
+<li><a href="#first-week-alert-mode">First week: alert mode</a></li>
+<li><a href="#handover-checklist">Handover checklist</a></li>
+<li><a href="#want-it-done-for-you">Want it done for you?</a></li>
+</ul>
+</aside>
+</div>
+
+<footer>
+  <div class="wrap">
+    <a href="https://github.com/Harshil-Jani/oss-dlp">github.com/Harshil-Jani/oss-dlp</a> &middot; AGPL-3.0
+  </div>
+</footer>
+
+<script>
+  document.querySelectorAll('.codebox .copy').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var pre = b.parentNode.querySelector('pre');
+      var text = pre.innerText.replace(/\n$/, '');
+      var done = function (label) {
+        b.textContent = label;
+        setTimeout(function () { b.textContent = 'Copy'; }, 2500);
+      };
+      var fail = function () {
+        var r = document.createRange();
+        r.selectNodeContents(pre);
+        var sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(r);
+        done('Press Ctrl+C');
+      };
+      if (!navigator.clipboard) { fail(); return; }
+      navigator.clipboard.writeText(text).then(function () { done('Copied'); }).catch(fail);
+    });
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,606 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install OSS-DLP on a server | OSS-DLP docs</title>
+<meta name="description" content="Run OSS-DLP on a Linux server with Docker Compose: keys, tokens, HTTPS for the dashboard, backups, upgrades and monitoring.">
+<link rel="canonical" href="https://harshil-jani.github.io/oss-dlp/docs/deploy.html">
+<link rel="icon" href="../assets/brand/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/brand/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="../assets/brand/icon-512.png">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Install OSS-DLP on a server | OSS-DLP docs">
+<meta property="og:description" content="Run OSS-DLP on a Linux server with Docker Compose: keys, tokens, HTTPS for the dashboard, backups, upgrades and monitoring.">
+<meta property="og:url" content="https://harshil-jani.github.io/oss-dlp/docs/deploy.html">
+<meta property="og:image" content="https://harshil-jani.github.io/oss-dlp/assets/brand/social-card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,300;0,400;0,500;0,700;0,900;1,400&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #1f2933;
+    --muted: #52606d;
+    --line: #d9dee3;
+    --bg: #ffffff;
+    --soft: #f5f7f8;
+    --accent: #1f2933;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; scroll-padding-top: 16px; }
+  body {
+    margin: 0;
+    font-family: 'Roboto', sans-serif;
+    font-size: 17px;
+    line-height: 1.6;
+    color: var(--ink);
+    background: var(--bg);
+  }
+  a { color: var(--ink); }
+  .wrap { max-width: 1160px; margin: 0 auto; padding: 0 20px; }
+  header.top { border-bottom: 1px solid var(--line); }
+  header.top .wrap { display: flex; align-items: center; justify-content: space-between; height: 60px; }
+  .logo { font-weight: 900; font-size: 18px; letter-spacing: 0.2px; color: var(--ink); text-decoration: none; }
+  header nav a { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); text-decoration: none; margin-left: 20px; font-size: 15px; }
+  header nav a:hover, header nav a[aria-current] { color: var(--ink); }
+  .layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 56px; padding-top: 40px; padding-bottom: 64px; }
+  .layout > * { min-width: 0; }
+  .side { position: sticky; top: 24px; align-self: start; }
+  .side .label, .mnav summary { font-size: 13px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; }
+  .side ul, .mnav ul { list-style: none; padding: 0; margin: 10px 0 0; }
+  .side li a, .mnav li a { display: block; padding: 7px 12px; margin-left: -12px; border-radius: 6px; color: var(--muted); text-decoration: none; font-size: 15px; }
+  .side li a:hover, .mnav li a:hover { color: var(--ink); background: var(--soft); }
+  .side li a[aria-current], .mnav li a[aria-current] { color: var(--ink); background: var(--soft); font-weight: 500; }
+  .mnav { display: none; }
+  article { max-width: 760px; min-width: 0; }
+  article > p, article > ul, article > ol, article > blockquote { max-width: 68ch; }
+  h1 { font-size: 40px; line-height: 1.15; font-weight: 900; margin: 0 0 20px; }
+  h2 { font-size: 26px; line-height: 1.25; font-weight: 700; margin: 44px 0 12px; padding-top: 20px; border-top: 1px solid var(--line); }
+  h3 { font-size: 19px; line-height: 1.3; font-weight: 700; margin: 30px 0 8px; }
+  h4 { font-size: 17px; font-weight: 700; margin: 24px 0 6px; }
+  .headerlink { margin-left: 8px; color: var(--muted); text-decoration: none; font-weight: 400; opacity: 0; }
+  h2:hover .headerlink, h3:hover .headerlink, h4:hover .headerlink, .headerlink:focus { opacity: 1; }
+  p { margin: 0 0 14px; }
+  ul, ol { padding-left: 24px; margin: 0 0 14px; }
+  li { margin-bottom: 6px; }
+  li > ul, li > ol { margin: 6px 0 0; }
+  li.task { list-style: none; position: relative; margin-left: -24px; padding-left: 28px; }
+  li.task input { position: absolute; left: 0; top: 5px; margin: 0; width: 16px; height: 16px; accent-color: var(--ink); }
+  strong { font-weight: 700; }
+  code, pre { font-family: 'Roboto Mono', ui-monospace, monospace; font-size: 14px; }
+  code { background: var(--soft); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+  pre {
+    background: var(--soft); border: 1px solid var(--line); border-radius: 6px;
+    padding: 14px 16px; overflow-x: auto; margin: 0; white-space: pre; line-height: 1.55;
+  }
+  .nw { white-space: nowrap; }
+  pre code { background: none; padding: 0; overflow-wrap: normal; }
+  /* The Copy button is a tab above the block, so it never covers code. */
+  .codebox { margin: 16px 0; display: flex; flex-direction: column; }
+  .copy {
+    position: static; align-self: flex-end; margin: 0 0 -1px; min-height: 32px; padding: 0 12px;
+    font-family: 'Roboto', sans-serif; font-size: 13px; font-weight: 500;
+    border: 1px solid var(--line); border-bottom: 0; border-radius: 6px 6px 0 0;
+    background: var(--soft); color: var(--ink); cursor: pointer;
+  }
+  .copy:hover { border-color: var(--ink); border-bottom: 0; }
+  .codebox pre {
+    padding-right: 16px; border-top-right-radius: 0;
+    /* Edge shadows that show only when a long line scrolls. */
+    background:
+      linear-gradient(to right, #f5f7f8 30%, rgba(245,247,248,0)) 0 0,
+      linear-gradient(to left, #f5f7f8 30%, rgba(245,247,248,0)) 100% 0,
+      radial-gradient(farthest-side at 0 50%, rgba(31,41,51,.16), rgba(31,41,51,0)) 0 0,
+      radial-gradient(farthest-side at 100% 50%, rgba(31,41,51,.16), rgba(31,41,51,0)) 100% 0,
+      #f5f7f8;
+    background-repeat: no-repeat;
+    background-size: 40px 100%, 40px 100%, 14px 100%, 14px 100%, auto;
+    background-attachment: local, local, scroll, scroll, scroll;
+  }
+  /* On this page: right rail on wide screens, a fold-out list under the title otherwise. */
+  .toc { font-size: 14px; }
+  .toc .label { font-size: 12px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 8px; }
+  .toc ul, .otp ul { list-style: none; padding: 0; margin: 0; }
+  .toc li, .otp li { margin: 0; }
+  .toc a { display: block; padding: 4px 0 4px 12px; border-left: 1px solid var(--line); color: var(--muted); text-decoration: none; }
+  .toc a:hover { color: var(--ink); border-left-color: var(--ink); }
+  .otp { display: none; }
+  @media (min-width: 1200px) {
+    .wrap.layout { max-width: 1320px; grid-template-columns: 220px minmax(0, 760px) 200px; gap: 48px; }
+    .toc { position: sticky; top: 24px; align-self: start; max-height: calc(100vh - 48px); overflow: auto; }
+  }
+  @media (max-width: 1199px) {
+    .toc { display: none; }
+    .otp { display: block; max-width: 68ch; border: 1px solid var(--line); border-radius: 6px; margin: 0 0 24px; }
+    .otp summary { min-height: 44px; display: flex; align-items: center; padding: 0 16px; font-size: 14px; font-weight: 500; cursor: pointer; }
+    .otp ul { padding: 0 16px 12px; }
+    .otp a { display: block; padding: 10px 0; color: var(--ink); text-decoration: none; font-size: 15px; }
+  }
+  .table-wrap {
+    overflow-x: auto; margin: 16px 0 20px; -webkit-overflow-scrolling: touch;
+    /* Edge shadows that show only when there is more table to scroll to. */
+    background:
+      linear-gradient(to right, #fff 30%, rgba(255,255,255,0)) 0 0,
+      linear-gradient(to left, #fff 30%, rgba(255,255,255,0)) 100% 0,
+      radial-gradient(farthest-side at 0 50%, rgba(31,41,51,.16), rgba(31,41,51,0)) 0 0,
+      radial-gradient(farthest-side at 100% 50%, rgba(31,41,51,.16), rgba(31,41,51,0)) 100% 0;
+    background-repeat: no-repeat;
+    background-size: 40px 100%, 40px 100%, 14px 100%, 14px 100%;
+    background-attachment: local, local, scroll, scroll;
+  }
+  td code { overflow-wrap: break-word; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-weight: 500; color: var(--muted); font-size: 14px; border-bottom-color: var(--ink); }
+  th:first-child, td:first-child { padding-left: 0; }
+  blockquote { margin: 16px 0; padding: 10px 16px; border-left: 4px solid var(--ink); background: var(--soft); border-radius: 4px; }
+  blockquote p:last-child { margin: 0; }
+  .pagefoot { max-width: 760px; margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--line); }
+  .prevnext { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .prevnext a { display: block; border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; text-decoration: none; font-weight: 500; }
+  .prevnext a:hover { border-color: var(--ink); }
+  .prevnext a span { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+  .prevnext .next { text-align: right; grid-column: 2; }
+  .edit { margin-top: 20px; font-size: 14px; color: var(--muted); }
+  .edit a { color: var(--muted); }
+  footer { padding: 32px 0 48px; color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); }
+  footer a { color: var(--muted); }
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: minmax(0, 1fr); gap: 0; padding-top: 0; }
+    .side { display: none; }
+    .mnav { display: block; border-bottom: 1px solid var(--line); margin: 0 -20px 28px; padding: 0 20px; }
+    .mnav summary { cursor: pointer; padding: 14px 0; min-height: 44px; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+    .mnav summary::-webkit-details-marker { display: none; }
+    .mnav summary::after { content: "+"; font-size: 20px; font-weight: 400; color: var(--ink); }
+    .mnav[open] summary::after { content: "\2212"; }
+    .mnav summary b { color: var(--ink); font-weight: 500; text-transform: none; letter-spacing: 0; font-size: 15px; margin-left: 6px; }
+    .mnav ul { margin: 0 0 12px; }
+    .mnav li a { margin-left: 0; padding: 11px 12px; }
+  }
+  @media (max-width: 640px) {
+    body { font-size: 16px; }
+    h1 { font-size: 30px; }
+    h2 { font-size: 22px; margin-top: 36px; }
+    nav a.hide-sm { display: none; }
+    .copy { min-height: 44px; min-width: 72px; }
+    th, td { padding: 9px 8px; font-size: 14px; }
+    /* Wide tables become stacked cards; each cell shows its column name. */
+    .table-wrap.wide { background: none; overflow: visible; }
+    .table-wrap.wide thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .table-wrap.wide tr, .table-wrap.wide td { display: block; }
+    .table-wrap.wide tr { padding: 12px 0; border-bottom: 1px solid var(--line); }
+    .table-wrap.wide td { border: 0; padding: 4px 0; font-size: 15px; }
+    .table-wrap.wide td::before { content: attr(data-label); display: block; font-size: 12px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 2px; }
+    .table-wrap.wide td:first-child { font-weight: 700; }
+    .table-wrap.wide td:first-child::before { display: none; }
+    .prevnext { grid-template-columns: 1fr; }
+    .prevnext .next { grid-column: 1; }
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="../">OSS-DLP</a>
+    <nav>
+      <a class="hide-sm" href="../#how">How it works</a>
+      <a class="hide-sm" href="../#self-host">Self-host</a>
+      <a href="start.html" aria-current="page">Docs</a>
+      <a href="https://github.com/Harshil-Jani/oss-dlp">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap layout">
+  <aside class="side" aria-label="Docs">
+    <div class="label">Docs</div>
+    <nav>
+<ul>
+<li><a href="start.html">Start here</a></li>
+<li><a href="deploy.html" aria-current="page">Install on a server</a></li>
+<li><a href="slack.html">Connect Slack</a></li>
+<li><a href="telegram.html">Connect Telegram</a></li>
+<li><a href="admin.html">Use the dashboard</a></li>
+<li><a href="detection.html">What it detects</a></li>
+<li><a href="troubleshooting.html">Troubleshooting</a></li>
+<li><a href="demo.html">Try the demo</a></li>
+</ul>
+    </nav>
+  </aside>
+  <main>
+    <details class="mnav">
+      <summary><span>Docs<b>Install on a server</b></span></summary>
+      <nav aria-label="Docs">
+<ul>
+<li><a href="start.html">Start here</a></li>
+<li><a href="deploy.html" aria-current="page">Install on a server</a></li>
+<li><a href="slack.html">Connect Slack</a></li>
+<li><a href="telegram.html">Connect Telegram</a></li>
+<li><a href="admin.html">Use the dashboard</a></li>
+<li><a href="detection.html">What it detects</a></li>
+<li><a href="troubleshooting.html">Troubleshooting</a></li>
+<li><a href="demo.html">Try the demo</a></li>
+</ul>
+      </nav>
+    </details>
+    <article>
+<h1 id="install-oss-dlp-on-a-server">Install OSS-DLP on a server</h1>
+<p>About 15 minutes on a fresh Ubuntu server. Everything runs from one Docker image,
+<code><span class="nw">ghcr.io/harshil-jani/oss-dlp</span></code>, with Docker Compose.</p>
+<details class="otp">
+<summary>On this page (13 sections)</summary>
+<ul>
+<li><a href="#try-it-first-no-tokens">Try it first (no tokens)</a></li>
+<li><a href="#what-you-need">What you need</a></li>
+<li><a href="#1-install-docker">1. Install Docker</a></li>
+<li><a href="#2-get-the-files-and-generate-keys">2. Get the files and generate keys</a></li>
+<li><a href="#3-add-your-tokens-and-settings">3. Add your tokens and settings</a></li>
+<li><a href="#4-start">4. Start</a></li>
+<li><a href="#5-https-for-the-dashboard-optional">5. HTTPS for the dashboard (optional)</a></li>
+<li><a href="#6-backups">6. Backups</a></li>
+<li><a href="#7-upgrades-and-rollback">7. Upgrades and rollback</a></li>
+<li><a href="#8-monitoring">8. Monitoring</a></li>
+<li><a href="#day-to-day">Day to day</a></li>
+<li><a href="#security-defaults">Security defaults</a></li>
+<li><a href="#troubleshooting">Troubleshooting</a></li>
+</ul>
+</details>
+<blockquote>
+<p><strong>The image is not published yet.</strong> Until it is, Docker Compose builds it from your copy of
+the code the first time you start it (a few minutes). Commands below that pull the image
+say so.</p>
+</blockquote>
+<div class="table-wrap wide"><table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Compose service</th>
+<th>Turn it on with</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Part">Admin dashboard</td>
+<td data-label="Compose service"><code>admin</code></td>
+<td data-label="Turn it on with">starts with any of <code>slack</code>, <code>telegram</code>, <code>proxy</code>, or <code><span class="nw">--profile</span> admin</code> alone</td>
+</tr>
+<tr>
+<td data-label="Part">Slack connector</td>
+<td data-label="Compose service"><code>slack</code></td>
+<td data-label="Turn it on with"><code><span class="nw">--profile</span> slack</code></td>
+</tr>
+<tr>
+<td data-label="Part">Telegram connector</td>
+<td data-label="Compose service"><code>telegram</code></td>
+<td data-label="Turn it on with"><code><span class="nw">--profile</span> telegram</code></td>
+</tr>
+<tr>
+<td data-label="Part">HTTPS in front of the admin (Caddy)</td>
+<td data-label="Compose service"><code>proxy</code></td>
+<td data-label="Turn it on with"><code><span class="nw">--profile</span> proxy</code></td>
+</tr>
+<tr>
+<td data-label="Part">Demo with fake data</td>
+<td data-label="Compose service"><code>demo</code></td>
+<td data-label="Turn it on with"><code><span class="nw">--profile</span> demo</code></td>
+</tr>
+</tbody>
+</table>
+</div><h2 id="try-it-first-no-tokens">Try it first (no tokens)<a class="headerlink" href="#try-it-first-no-tokens" title="Link to this section">#</a></h2>
+<div class="codebox"><button class="copy" type="button" aria-live="polite">Copy</button><pre><code class="language-bash">docker run --rm -p 127.0.0.1:8788:8788 ghcr.io/harshil-jani/oss-dlp demo
+</code></pre></div>
+<p>Open <a href="http://127.0.0.1:8788">http://127.0.0.1:8788</a>. Everything you see is fake. Ctrl+C stops it and deletes the data.</p>
+<p>This needs the published image. Until then, run <code>docker compose <span class="nw">--profile</span> demo up</code> from a clone
+of the repo instead.</p>
+<h2 id="what-you-need">What you need<a class="headerlink" href="#what-you-need" title="Link to this section">#</a></h2>
+<div class="table-wrap wide"><table>
+<thead>
+<tr>
+<th></th>
+<th>Minimum</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Server</td>
+<td data-label="Minimum">1 vCPU, 1 GB RAM, 10 GB disk</td>
+<td data-label="Notes">Ubuntu 22.04 or 24.04, amd64 or arm64</td>
+</tr>
+<tr>
+<td>Memory used</td>
+<td data-label="Minimum">admin about 40 MB idle (measured)</td>
+<td data-label="Notes">slack and telegram are separate containers; plan about 100 MB each, not yet measured with live traffic</td>
+</tr>
+<tr>
+<td>Disk</td>
+<td data-label="Minimum">about 280 MB for the image</td>
+<td data-label="Notes">the database grows with findings; the vault purges originals after <code>vault_expiry_days</code></td>
+</tr>
+<tr>
+<td>Network out</td>
+<td data-label="Minimum"><code>slack.com</code>, <code>api.telegram.org</code></td>
+<td data-label="Notes">connectors make outbound connections only</td>
+</tr>
+<tr>
+<td>Network in</td>
+<td data-label="Minimum">none</td>
+<td data-label="Notes">only 80 and 443 if you use the <code>proxy</code> profile</td>
+</tr>
+<tr>
+<td>Docker</td>
+<td data-label="Minimum">Engine 24+, Compose v2.24+</td>
+<td data-label="Notes"></td>
+</tr>
+</tbody>
+</table>
+</div><h2 id="1-install-docker">1. Install Docker<a class="headerlink" href="#1-install-docker" title="Link to this section">#</a></h2>
+<div class="codebox"><button class="copy" type="button" aria-live="polite">Copy</button><pre><code class="language-bash">curl -fsSL https://get.docker.com | sudo sh
+sudo usermod -aG docker &quot;$USER&quot;   # then log out and back in
+docker compose version            # needs v2.24 or newer
+</code></pre></div>
+<h2 id="2-get-the-files-and-generate-keys">2. Get the files and generate keys<a class="headerlink" href="#2-get-the-files-and-generate-keys" title="Link to this section">#</a></h2>
+<div class="codebox"><button class="copy" type="button" aria-live="polite">Copy</button><pre><code class="language-bash">git clone https://github.com/Harshil-Jani/oss-dlp.git
+cd oss-dlp
+./scripts/init.sh
+</code></pre></div>
+<p><code>init.sh</code> writes <code>.env</code> with a fresh vault key, HMAC key and admin password (it prints the
+password once), and copies <code>ossdlp.example.yaml</code> to <code>ossdlp.yaml</code>. It never overwrites a file
+that already exists.</p>
+<p><strong>Back up <code>OSSDLP_VAULT_KEY</code> now</strong>, in a password manager. Without it, removed originals in the
+vault cannot be read, and no one can recover them.</p>
+<p>No git on the server? Once the image is published, <code>ossdlp keygen</code> prints the same three values:
+<code>docker run <span class="nw">--rm</span> <span class="nw">ghcr.io/harshil-jani/oss-dlp</span> keygen</code>.</p>
+<h2 id="3-add-your-tokens-and-settings">3. Add your tokens and settings<a class="headerlink" href="#3-add-your-tokens-and-settings" title="Link to this section">#</a></h2>
+<p>Edit <code>.env</code>:</p>
+<ul>
+<li>Slack: <code>SLACK_BOT_TOKEN</code>, <code>SLACK_APP_TOKEN</code>, <code>SLACK_ADMIN_USER_TOKEN</code>
+  (<a href="slack.html">how to get them</a>).</li>
+<li>Telegram: <code>TELEGRAM_BOT_TOKEN</code> (<a href="telegram.html">how</a>).</li>
+<li>Pin a version for production: <code>OSSDLP_VERSION=0.1.0</code> (default <code>latest</code>).</li>
+</ul>
+<p>Edit <code>ossdlp.yaml</code>: <code>admin_channel</code>, channel modes, <code>telegram.admin_chat</code>.</p>
+<h2 id="4-start">4. Start<a class="headerlink" href="#4-start" title="Link to this section">#</a></h2>
+<p>Turn on only the connectors you use:</p>
+<div class="codebox"><button class="copy" type="button" aria-live="polite">Copy</button><pre><code class="language-bash">docker compose pull
+docker compose --profile slack --profile telegram up -d
+docker compose ps        # every service should say (healthy) within a minute
+docker compose logs -f slack telegram
+</code></pre></div>
+<p>Until the image is published, <code>docker compose pull</code> stops with <code>denied</code>. Skip it: <code>up <span class="nw">-d</span></code>
+builds the image instead.</p>
+<p>The Slack log shows <code>starting Socket Mode</code>; Telegram shows <code>telegram bot @yourbot</code>. A wrong
+or missing token prints one line, for example
+<code>error: Slack rejected SLACK_BOT_TOKEN: invalid_auth (the token is wrong or was revoked)</code>,
+and the container retries with a growing delay. Fix <code>.env</code> and run the <code>up <span class="nw">-d</span></code> again.</p>
+<p>The dashboard is now on the server's loopback: <a href="http://127.0.0.1:8787">http://127.0.0.1:8787</a>. From your laptop:
+<code>ssh <span class="nw">-L</span> 8787:127.0.0.1:8787 you@server</code>, then open <a href="http://127.0.0.1:8787">http://127.0.0.1:8787</a>.</p>
+<h2 id="5-https-for-the-dashboard-optional">5. HTTPS for the dashboard (optional)<a class="headerlink" href="#5-https-for-the-dashboard-optional" title="Link to this section">#</a></h2>
+<p>The dashboard holds the vault. Do not publish port 8787 to the internet. Put HTTPS in front.</p>
+<h3 id="option-a-the-built-in-caddy-profile">Option A: the built-in Caddy profile<a class="headerlink" href="#option-a-the-built-in-caddy-profile" title="Link to this section">#</a></h3>
+<p>Point a DNS name (for example <code>dlp.example.com</code>) at the server, open ports 80 and 443, then add
+to <code>.env</code>:</p>
+<div class="codebox"><button class="copy" type="button" aria-live="polite">Copy</button><pre><code class="language-bash">OSSDLP_DOMAIN=dlp.example.com
+OSSDLP_ALLOWED_HOSTS=dlp.example.com
+FORWARDED_ALLOW_IPS=*
+</code></pre></div>
+<div class="codebox"><button class="copy" type="button" aria-live="polite">Copy</button><pre><code class="language-bash">sudo ufw allow 80,443/tcp &amp;&amp; sudo ufw allow 443/udp   # if ufw is on
+docker compose --profile slack --profile telegram --profile proxy up -d
+</code></pre></div>
+<p>Caddy gets and renews the certificate on its own. Open <a href="https://dlp.example.com">https://dlp.example.com</a>.</p>
+<h3 id="option-b-your-own-caddy-or-nginx-on-the-host">Option B: your own Caddy (or nginx) on the host<a class="headerlink" href="#option-b-your-own-caddy-or-nginx-on-the-host" title="Link to this section">#</a></h3>
+<div class="codebox"><button class="copy" type="button" aria-live="polite">Copy</button><pre><code>dlp.example.com {
+    reverse_proxy 127.0.0.1:8787
+}
+</code></pre></div>
+<p>Set <code>OSSDLP_ALLOWED_HOSTS</code> and <code>FORWARDED_ALLOW_IPS=*</code> in <code>.env</code> the same way, and
+<code>docker compose <span class="nw">--profile</span> slack <span class="nw">--profile</span> telegram up <span class="nw">-d</span></code> again.</p>
+<p>Why the three settings:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Setting"><code>OSSDLP_ALLOWED_HOSTS</code></td>
+<td data-label="What it does">The dashboard refuses any other <code>Host</code> header (blocks DNS rebinding)</td>
+</tr>
+<tr>
+<td data-label="Setting"><code>FORWARDED_ALLOW_IPS=*</code></td>
+<td data-label="What it does">Trust the proxy's <code><span class="nw">X-Forwarded-*</span></code> headers, so the login cookie is <code>Secure</code> and the 5-tries lockout sees the real client address. Safe only while the admin port stays bound to <code>127.0.0.1</code> (the default)</td>
+</tr>
+<tr>
+<td data-label="Setting"><code>OSSDLP_DOMAIN</code></td>
+<td data-label="What it does">The name Caddy gets a certificate for (Option A only)</td>
+</tr>
+</tbody>
+</table>
+</div><h2 id="6-backups">6. Backups<a class="headerlink" href="#6-backups" title="Link to this section">#</a></h2>
+<p>Back up two things, and keep them apart:</p>
+<ol>
+<li><strong>The database</strong> (vault, audit log, access log), in the <code><span class="nw">oss-dlp_ossdlp-data</span></code> volume.</li>
+<li><strong><code>.env</code></strong> (the vault key and HMAC key), plus <code>ossdlp.yaml</code>.</li>
+</ol>
+<p>The vault is encrypted with the key in <code>.env</code>, so a database backup alone does not expose
+removed originals. Store the two in different places.</p>
+<p>Take a consistent copy while everything runs:</p>
+<div class="codebox"><button class="copy" type="button" aria-live="polite">Copy</button><pre><code class="language-bash">mkdir -p ~/ossdlp-backups
+docker compose exec -T admin ossdlp backup - &gt; ~/ossdlp-backups/ossdlp-$(date +%F).db
+</code></pre></div>
+<p>Daily at 02:30, keeping 30 days (<code>crontab <span class="nw">-e</span></code>):</p>
+<div class="codebox"><button class="copy" type="button" aria-live="polite">Copy</button><pre><code>30 2 * * * cd $HOME/oss-dlp &amp;&amp; docker compose exec -T admin ossdlp backup - &gt; $HOME/ossdlp-backups/ossdlp-$(date +\%F).db &amp;&amp; find $HOME/ossdlp-backups -name 'ossdlp-*.db' -mtime +30 -delete
+</code></pre></div>
+<p>Copy <code><span class="nw">~/ossdlp-backups</span></code> off the server (object storage, another machine).</p>
+<p>Restore:</p>
+<div class="codebox"><button class="copy" type="button" aria-live="polite">Copy</button><pre><code class="language-bash">docker compose --profile slack --profile telegram stop
+docker compose run --rm -T --no-deps --entrypoint sh admin \
+  -c 'rm -f /data/ossdlp.db-wal /data/ossdlp.db-shm &amp;&amp; cat &gt; /data/ossdlp.db' &lt; ~/ossdlp-backups/ossdlp-2026-12-01.db
+docker compose --profile slack --profile telegram up -d
+docker compose exec admin ossdlp audit verify
+</code></pre></div>
+<p>Use the same <code>.env</code> (same vault and HMAC keys) as when the backup was taken.</p>
+<h2 id="7-upgrades-and-rollback">7. Upgrades and rollback<a class="headerlink" href="#7-upgrades-and-rollback" title="Link to this section">#</a></h2>
+<div class="codebox"><button class="copy" type="button" aria-live="polite">Copy</button><pre><code class="language-bash">docker compose exec -T admin ossdlp backup - &gt; ~/ossdlp-backups/pre-upgrade.db
+# set OSSDLP_VERSION=&lt;new version&gt; in .env (or leave latest)
+docker compose pull
+docker compose --profile slack --profile telegram up -d
+docker compose ps
+</code></pre></div>
+<p>Roll back: set <code>OSSDLP_VERSION</code> to the previous version and run the same <code>pull</code> and <code>up <span class="nw">-d</span></code>.
+Schema changes are additive, so an older version still reads the database. If a release
+notes otherwise, restore the pre-upgrade backup.</p>
+<p>Updating the compose file itself: <code>git pull</code> in the <code><span class="nw">oss-dlp</span></code> folder.</p>
+<h2 id="8-monitoring">8. Monitoring<a class="headerlink" href="#8-monitoring" title="Link to this section">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>What</th>
+<th>How</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="What">Container health</td>
+<td data-label="How"><code>docker compose ps</code>. Admin: <code>GET /api/health</code>. Connectors: a heartbeat file refreshed every 30 s while Slack is connected, after every Telegram poll</td>
+</tr>
+<tr>
+<td data-label="What">Uptime monitor</td>
+<td data-label="How"><code>https://dlp.example.com/api/health</code> returns <code>{"ok": true, "version": "..."}</code>, no login needed</td>
+</tr>
+<tr>
+<td data-label="What">Logs</td>
+<td data-label="How"><code>docker compose logs <span class="nw">-f</span></code>. Rotated at 10 MB, 5 files per service</td>
+</tr>
+<tr>
+<td data-label="What">Audit integrity</td>
+<td data-label="How"><code>docker compose exec admin ossdlp audit verify</code> and <code>ossdlp access verify</code></td>
+</tr>
+</tbody>
+</table>
+</div><p>Docker does not restart a container that is only unhealthy. To get told, point an uptime
+monitor at <code>/api/health</code> and alert on <code>docker compose ps</code> showing <code>unhealthy</code> (or run
+<a href="https://github.com/willfarrell/docker-autoheal">autoheal</a>).</p>
+<h2 id="day-to-day">Day to day<a class="headerlink" href="#day-to-day" title="Link to this section">#</a></h2>
+<p>Put <code>docker compose exec admin</code> in front of any CLI command:</p>
+<div class="codebox"><button class="copy" type="button" aria-live="polite">Copy</button><pre><code class="language-bash">docker compose exec admin ossdlp audit export &gt; audit.csv
+docker compose exec admin ossdlp vault unlock &lt;id&gt; --actor you@example.com --reason &quot;ticket 123&quot;
+docker compose exec slack ossdlp slack-restore &lt;id&gt; --actor you@example.com --reason &quot;false alarm&quot;
+</code></pre></div>
+<h2 id="security-defaults">Security defaults<a class="headerlink" href="#security-defaults" title="Link to this section">#</a></h2>
+<ul>
+<li>The admin is published on <code>127.0.0.1</code> only. <code>OSSDLP_ADMIN_BIND</code> and <code>OSSDLP_ADMIN_PORT</code>
+  change that; keep it behind HTTPS.</li>
+<li>Containers run as uid 10001, with a read-only root filesystem, all capabilities dropped and
+  <code><span class="nw">no-new-privileges</span></code>. Only <code>/data</code> (volume) and <code>/tmp</code> (memory) are writable.</li>
+<li>Several containers write one SQLite file in WAL mode with a busy timeout. Keep the volume
+  on local disk; SQLite locking is not safe on NFS or other network file systems.</li>
+<li>If you use a bind mount instead of the named volume, <code>sudo chown 10001:10001</code> the folder.</li>
+</ul>
+<h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Link to this section">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>You see</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="You see"><code>bind source path does not exist: .../ossdlp.yaml</code></td>
+<td data-label="Fix">Run <code>./scripts/init.sh</code> or <code>cp ossdlp.example.yaml ossdlp.yaml</code></td>
+</tr>
+<tr>
+<td data-label="You see"><code>error: OSSDLP_VAULT_KEY is not set</code></td>
+<td data-label="Fix">Run <code>./scripts/init.sh</code> on a fresh folder, or add the keys from <code>ossdlp keygen</code></td>
+</tr>
+<tr>
+<td data-label="You see"><code>error: missing environment variables: SLACK_...</code></td>
+<td data-label="Fix">Fill the Slack tokens in <code>.env</code>, then <code>up <span class="nw">-d</span></code></td>
+</tr>
+<tr>
+<td data-label="You see"><code>error: Slack rejected SLACK_APP_TOKEN: invalid_auth</code></td>
+<td data-label="Fix">Make a new app-level token with <code>connections:write</code></td>
+</tr>
+<tr>
+<td data-label="You see"><code>error: Telegram rejected TELEGRAM_BOT_TOKEN: 401 Unauthorized</code></td>
+<td data-label="Fix">Copy the token again from @BotFather</td>
+</tr>
+<tr>
+<td data-label="You see"><code>409 Conflict</code> in the Telegram log</td>
+<td data-label="Fix">Another copy of the bot is polling (or a webhook is set). Run one copy only</td>
+</tr>
+<tr>
+<td data-label="You see"><code>400 Invalid host header</code> in the browser</td>
+<td data-label="Fix">Add your host name to <code>OSSDLP_ALLOWED_HOSTS</code></td>
+</tr>
+<tr>
+<td data-label="You see">Login lockout hits everyone at once</td>
+<td data-label="Fix">Set <code>FORWARDED_ALLOW_IPS=*</code> (behind a proxy)</td>
+</tr>
+</tbody>
+</table>
+</div>
+    </article>
+    <div class="pagefoot">
+      <nav class="prevnext" aria-label="Previous and next page">
+<a class="prev" href="start.html"><span>Previous</span>Start here</a>
+<a class="next" href="slack.html"><span>Next</span>Connect Slack</a>
+      </nav>
+      <p class="edit"><a href="https://github.com/Harshil-Jani/oss-dlp/edit/main/docs/DEPLOY.md">Edit this page on GitHub</a> &middot; <a href="https://github.com/Harshil-Jani/oss-dlp/blob/main/docs/DEPLOY.md">View the markdown</a></p>
+    </div>
+  </main>
+<aside class="toc" aria-label="On this page">
+<div class="label">On this page</div>
+<ul>
+<li><a href="#try-it-first-no-tokens">Try it first (no tokens)</a></li>
+<li><a href="#what-you-need">What you need</a></li>
+<li><a href="#1-install-docker">1. Install Docker</a></li>
+<li><a href="#2-get-the-files-and-generate-keys">2. Get the files and generate keys</a></li>
+<li><a href="#3-add-your-tokens-and-settings">3. Add your tokens and settings</a></li>
+<li><a href="#4-start">4. Start</a></li>
+<li><a href="#5-https-for-the-dashboard-optional">5. HTTPS for the dashboard (optional)</a></li>
+<li><a href="#6-backups">6. Backups</a></li>
+<li><a href="#7-upgrades-and-rollback">7. Upgrades and rollback</a></li>
+<li><a href="#8-monitoring">8. Monitoring</a></li>
+<li><a href="#day-to-day">Day to day</a></li>
+<li><a href="#security-defaults">Security defaults</a></li>
+<li><a href="#troubleshooting">Troubleshooting</a></li>
+</ul>
+</aside>
+</div>
+
+<footer>
+  <div class="wrap">
+    <a href="https://github.com/Harshil-Jani/oss-dlp">github.com/Harshil-Jani/oss-dlp</a> &middot; AGPL-3.0
+  </div>
+</footer>
+
+<script>
+  document.querySelectorAll('.codebox .copy').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var pre = b.parentNode.querySelector('pre');
+      var text = pre.innerText.replace(/\n$/, '');
+      var done = function (label) {
+        b.textContent = label;
+        setTimeout(function () { b.textContent = 'Copy'; }, 2500);
+      };
+      var fail = function () {
+        var r = document.createRange();
+        r.selectNodeContents(pre);
+        var sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(r);
+        done('Press Ctrl+C');
+      };
+      if (!navigator.clipboard) { fail(); return; }
+      navigator.clipboard.writeText(text).then(function () { done('Copied'); }).catch(fail);
+    });
+  });
+</script>
+</body>
+</html>

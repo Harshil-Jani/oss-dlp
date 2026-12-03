@@ -19,7 +19,7 @@
 <meta name="twitter:image" content="https://harshil-jani.github.io/oss-dlp/assets/brand/social-card.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,300;0,400;0,500;0,700;0,900;1,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,300;0,400;0,500;0,700;0,900;1,400&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
   :root {
     --ink: #1f2933;
@@ -44,11 +44,12 @@
     border-bottom: 1px solid var(--line);
   }
   header.top .wrap {
+    max-width: 1160px;
     display: flex; align-items: center; justify-content: space-between;
     height: 60px;
   }
   .logo { font-weight: 900; font-size: 18px; letter-spacing: 0.2px; color: var(--ink); text-decoration: none; }
-  nav a { color: var(--muted); text-decoration: none; margin-left: 20px; font-size: 15px; }
+  nav a { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); text-decoration: none; margin-left: 20px; font-size: 15px; }
   nav a:hover { color: var(--ink); }
   section { padding: 56px 0; border-bottom: 1px solid var(--line); }
   section:last-of-type { border-bottom: 0; }
@@ -90,19 +91,33 @@
     border-radius: 6px; padding: 14px 16px; background: var(--soft); font-size: 15px;
   }
   .sample .who { font-weight: 700; }
-  code, pre { font-family: 'Roboto', sans-serif; font-size: 15px; }
+  code, pre { font-family: 'Roboto Mono', ui-monospace, monospace; font-size: 14px; }
   code { background: var(--soft); padding: 1px 5px; border-radius: 4px; }
   pre {
     background: var(--soft); border: 1px solid var(--line); border-radius: 6px;
     padding: 14px 16px; overflow-x: auto; margin: 0; white-space: pre;
   }
-  .codebox pre { padding-right: 76px;
-  }
-  .codebox { position: relative; margin: 16px 0; }
+  /* The Copy button is a tab above the block, so it never covers the command. */
+  .codebox { margin: 16px 0; display: flex; flex-direction: column; }
   .copy {
-    position: absolute; top: 8px; right: 8px; font-family: 'Roboto', sans-serif;
-    font-size: 13px; font-weight: 500; padding: 4px 10px; border: 1px solid var(--line);
-    background: #fff; color: var(--ink); border-radius: 4px; cursor: pointer;
+    position: static; align-self: flex-end; margin: 0 0 -1px; min-height: 32px; padding: 0 12px;
+    font-family: 'Roboto', sans-serif; font-size: 13px; font-weight: 500;
+    border: 1px solid var(--line); border-bottom: 0; border-radius: 6px 6px 0 0;
+    background: var(--soft); color: var(--ink); cursor: pointer;
+  }
+  .copy:hover { border-color: var(--ink); border-bottom: 0; }
+  .codebox pre {
+    padding-right: 16px; border-top-right-radius: 0;
+    /* Edge shadows that show only when a long line scrolls. */
+    background:
+      linear-gradient(to right, #f5f7f8 30%, rgba(245,247,248,0)) 0 0,
+      linear-gradient(to left, #f5f7f8 30%, rgba(245,247,248,0)) 100% 0,
+      radial-gradient(farthest-side at 0 50%, rgba(31,41,51,.16), rgba(31,41,51,0)) 0 0,
+      radial-gradient(farthest-side at 100% 50%, rgba(31,41,51,.16), rgba(31,41,51,0)) 100% 0,
+      #f5f7f8;
+    background-repeat: no-repeat;
+    background-size: 40px 100%, 40px 100%, 14px 100%, 14px 100%, auto;
+    background-attachment: local, local, scroll, scroll, scroll;
   }
   table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 16px; }
   th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
@@ -119,6 +134,7 @@
     .lead { font-size: 18px; }
     section { padding: 40px 0; }
     nav a.hide-sm { display: none; }
+    .copy { min-height: 44px; min-width: 72px; }
     ol.steps { grid-template-columns: 1fr; }
     th, td { padding: 10px 6px; font-size: 15px; }
   }
@@ -132,6 +148,7 @@
     <nav>
       <a class="hide-sm" href="#how">How it works</a>
       <a class="hide-sm" href="#self-host">Self-host</a>
+      <a href="docs/start.html">Docs</a>
       <a href="https://github.com/Harshil-Jani/oss-dlp">GitHub</a>
     </nav>
   </div>
@@ -144,7 +161,7 @@
     <h1>Keep secrets out of Slack and Telegram</h1>
     <p class="lead"><strong>Your AI agent can read every secret your team ever pasted into Slack.</strong> OSS-DLP removes new ones right after they are posted. Free, open source, runs on your server.</p>
     <div class="btns">
-      <a class="btn primary" href="https://github.com/Harshil-Jani/oss-dlp#quickstart-free-slack-workspace">Set it up on GitHub</a>
+      <a class="btn primary" href="docs/start.html">Set up for your team</a>
       <a class="btn secondary" href="#deployed">Get it deployed for you</a>
     </div>
   </div>
@@ -174,13 +191,16 @@
 <section id="guides">
   <div class="wrap">
     <h2>Guides</h2>
+    <p>Set it up yourself in 30 to 60 minutes. You need a Slack owner or admin and a Linux server with Docker.</p>
     <ul class="guides">
-      <li><a href="https://github.com/Harshil-Jani/oss-dlp/blob/main/docs/DEMO.md">Try the demo in one command</a></li>
-      <li><a href="https://github.com/Harshil-Jani/oss-dlp/blob/main/docs/DEPLOY.md">Deploy for your team</a></li>
-      <li><a href="https://github.com/Harshil-Jani/oss-dlp/blob/main/docs/connectors/slack.md">Connect Slack</a></li>
-      <li><a href="https://github.com/Harshil-Jani/oss-dlp/blob/main/docs/connectors/telegram.md">Connect Telegram</a></li>
-      <li><a href="https://github.com/Harshil-Jani/oss-dlp/blob/main/docs/ADMIN.md">Use the dashboard</a></li>
-      <li><a href="https://github.com/Harshil-Jani/oss-dlp/blob/main/docs/DETECTION.md">What it detects</a></li>
+      <li><a href="docs/start.html">Start here: set up for your company</a></li>
+      <li><a href="docs/deploy.html">Install on a server</a></li>
+      <li><a href="docs/slack.html">Connect Slack</a></li>
+      <li><a href="docs/telegram.html">Connect Telegram</a></li>
+      <li><a href="docs/admin.html">Use the dashboard</a></li>
+      <li><a href="docs/detection.html">What it detects</a></li>
+      <li><a href="docs/troubleshooting.html">Troubleshooting</a></li>
+      <li><a href="docs/demo.html">Try the demo</a></li>
     </ul>
   </div>
 </section>
@@ -238,17 +258,17 @@
     <h2>Self-host in one command</h2>
     <p>See the dashboard with fake data first, no tokens needed:</p>
     <div class="codebox">
-      <button class="copy" type="button" data-copy="docker run --rm -p 127.0.0.1:8788:8788 ghcr.io/harshil-jani/oss-dlp demo">Copy</button>
+      <button class="copy" type="button" aria-live="polite" data-copy="docker run --rm -p 127.0.0.1:8788:8788 ghcr.io/harshil-jani/oss-dlp demo">Copy</button>
       <pre>docker run --rm -p 127.0.0.1:8788:8788 ghcr.io/harshil-jani/oss-dlp demo</pre>
     </div>
-    <p>After about 15 minutes of setup (Slack app, tokens, <code>./scripts/init.sh</code>), one command runs it:</p>
+    <p>After setup (Slack app, tokens, <code>./scripts/init.sh</code>), one command runs it:</p>
     <div class="codebox">
-      <button class="copy" type="button" data-copy="docker compose --profile slack up -d">Copy</button>
+      <button class="copy" type="button" aria-live="polite" data-copy="docker compose --profile slack up -d">Copy</button>
       <pre>docker compose --profile slack up -d</pre>
     </div>
     <p>No public URL and no open ports: it connects out to Slack. Scanning, the vault and the audit log stay on your server.</p>
     <div class="btns">
-      <a class="btn secondary" href="https://github.com/Harshil-Jani/oss-dlp#quickstart-free-slack-workspace">Read the quickstart</a>
+      <a class="btn secondary" href="docs/start.html">Read the setup guide</a>
     </div>
     <p class="note" style="margin-top:20px">Limits: it acts after the message is posted, so people may see it for a moment. It needs a Slack owner or admin to install it. It covers channel text and the installing admin's own DMs, not other people's DMs or files.</p>
   </div>
@@ -286,10 +306,21 @@
 <script>
   document.querySelectorAll('.copy').forEach(function (b) {
     b.addEventListener('click', function () {
-      navigator.clipboard.writeText(b.dataset.copy).then(function () {
-        b.textContent = 'Copied';
-        setTimeout(function () { b.textContent = 'Copy'; }, 1500);
-      });
+      var pre = b.parentNode.querySelector('pre');
+      var done = function (label) {
+        b.textContent = label;
+        setTimeout(function () { b.textContent = 'Copy'; }, 2500);
+      };
+      var fail = function () {
+        var r = document.createRange();
+        r.selectNodeContents(pre);
+        var sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(r);
+        done('Press Ctrl+C');
+      };
+      if (!navigator.clipboard) { fail(); return; }
+      navigator.clipboard.writeText(b.dataset.copy).then(function () { done('Copied'); }).catch(fail);
     });
   });
 </script>

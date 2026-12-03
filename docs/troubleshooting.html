@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Troubleshooting | OSS-DLP docs</title>
+<meta name="description" content="Fixes for common OSS-DLP problems: the bot not seeing a channel, Telegram admin rights, token errors and dashboard access.">
+<link rel="canonical" href="https://harshil-jani.github.io/oss-dlp/docs/troubleshooting.html">
+<link rel="icon" href="../assets/brand/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/brand/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="../assets/brand/icon-512.png">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Troubleshooting | OSS-DLP docs">
+<meta property="og:description" content="Fixes for common OSS-DLP problems: the bot not seeing a channel, Telegram admin rights, token errors and dashboard access.">
+<meta property="og:url" content="https://harshil-jani.github.io/oss-dlp/docs/troubleshooting.html">
+<meta property="og:image" content="https://harshil-jani.github.io/oss-dlp/assets/brand/social-card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,300;0,400;0,500;0,700;0,900;1,400&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #1f2933;
+    --muted: #52606d;
+    --line: #d9dee3;
+    --bg: #ffffff;
+    --soft: #f5f7f8;
+    --accent: #1f2933;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; scroll-padding-top: 16px; }
+  body {
+    margin: 0;
+    font-family: 'Roboto', sans-serif;
+    font-size: 17px;
+    line-height: 1.6;
+    color: var(--ink);
+    background: var(--bg);
+  }
+  a { color: var(--ink); }
+  .wrap { max-width: 1160px; margin: 0 auto; padding: 0 20px; }
+  header.top { border-bottom: 1px solid var(--line); }
+  header.top .wrap { display: flex; align-items: center; justify-content: space-between; height: 60px; }
+  .logo { font-weight: 900; font-size: 18px; letter-spacing: 0.2px; color: var(--ink); text-decoration: none; }
+  header nav a { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); text-decoration: none; margin-left: 20px; font-size: 15px; }
+  header nav a:hover, header nav a[aria-current] { color: var(--ink); }
+  .layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 56px; padding-top: 40px; padding-bottom: 64px; }
+  .layout > * { min-width: 0; }
+  .side { position: sticky; top: 24px; align-self: start; }
+  .side .label, .mnav summary { font-size: 13px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; }
+  .side ul, .mnav ul { list-style: none; padding: 0; margin: 10px 0 0; }
+  .side li a, .mnav li a { display: block; padding: 7px 12px; margin-left: -12px; border-radius: 6px; color: var(--muted); text-decoration: none; font-size: 15px; }
+  .side li a:hover, .mnav li a:hover { color: var(--ink); background: var(--soft); }
+  .side li a[aria-current], .mnav li a[aria-current] { color: var(--ink); background: var(--soft); font-weight: 500; }
+  .mnav { display: none; }
+  article { max-width: 760px; min-width: 0; }
+  article > p, article > ul, article > ol, article > blockquote { max-width: 68ch; }
+  h1 { font-size: 40px; line-height: 1.15; font-weight: 900; margin: 0 0 20px; }
+  h2 { font-size: 26px; line-height: 1.25; font-weight: 700; margin: 44px 0 12px; padding-top: 20px; border-top: 1px solid var(--line); }
+  h3 { font-size: 19px; line-height: 1.3; font-weight: 700; margin: 30px 0 8px; }
+  h4 { font-size: 17px; font-weight: 700; margin: 24px 0 6px; }
+  .headerlink { margin-left: 8px; color: var(--muted); text-decoration: none; font-weight: 400; opacity: 0; }
+  h2:hover .headerlink, h3:hover .headerlink, h4:hover .headerlink, .headerlink:focus { opacity: 1; }
+  p { margin: 0 0 14px; }
+  ul, ol { padding-left: 24px; margin: 0 0 14px; }
+  li { margin-bottom: 6px; }
+  li > ul, li > ol { margin: 6px 0 0; }
+  li.task { list-style: none; position: relative; margin-left: -24px; padding-left: 28px; }
+  li.task input { position: absolute; left: 0; top: 5px; margin: 0; width: 16px; height: 16px; accent-color: var(--ink); }
+  strong { font-weight: 700; }
+  code, pre { font-family: 'Roboto Mono', ui-monospace, monospace; font-size: 14px; }
+  code { background: var(--soft); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+  pre {
+    background: var(--soft); border: 1px solid var(--line); border-radius: 6px;
+    padding: 14px 16px; overflow-x: auto; margin: 0; white-space: pre; line-height: 1.55;
+  }
+  .nw { white-space: nowrap; }
+  pre code { background: none; padding: 0; overflow-wrap: normal; }
+  /* The Copy button is a tab above the block, so it never covers code. */
+  .codebox { margin: 16px 0; display: flex; flex-direction: column; }
+  .copy {
+    position: static; align-self: flex-end; margin: 0 0 -1px; min-height: 32px; padding: 0 12px;
+    font-family: 'Roboto', sans-serif; font-size: 13px; font-weight: 500;
+    border: 1px solid var(--line); border-bottom: 0; border-radius: 6px 6px 0 0;
+    background: var(--soft); color: var(--ink); cursor: pointer;
+  }
+  .copy:hover { border-color: var(--ink); border-bottom: 0; }
+  .codebox pre {
+    padding-right: 16px; border-top-right-radius: 0;
+    /* Edge shadows that show only when a long line scrolls. */
+    background:
+      linear-gradient(to right, #f5f7f8 30%, rgba(245,247,248,0)) 0 0,
+      linear-gradient(to left, #f5f7f8 30%, rgba(245,247,248,0)) 100% 0,
+      radial-gradient(farthest-side at 0 50%, rgba(31,41,51,.16), rgba(31,41,51,0)) 0 0,
+      radial-gradient(farthest-side at 100% 50%, rgba(31,41,51,.16), rgba(31,41,51,0)) 100% 0,
+      #f5f7f8;
+    background-repeat: no-repeat;
+    background-size: 40px 100%, 40px 100%, 14px 100%, 14px 100%, auto;
+    background-attachment: local, local, scroll, scroll, scroll;
+  }
+  /* On this page: right rail on wide screens, a fold-out list under the title otherwise. */
+  .toc { font-size: 14px; }
+  .toc .label { font-size: 12px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 8px; }
+  .toc ul, .otp ul { list-style: none; padding: 0; margin: 0; }
+  .toc li, .otp li { margin: 0; }
+  .toc a { display: block; padding: 4px 0 4px 12px; border-left: 1px solid var(--line); color: var(--muted); text-decoration: none; }
+  .toc a:hover { color: var(--ink); border-left-color: var(--ink); }
+  .otp { display: none; }
+  @media (min-width: 1200px) {
+    .wrap.layout { max-width: 1320px; grid-template-columns: 220px minmax(0, 760px) 200px; gap: 48px; }
+    .toc { position: sticky; top: 24px; align-self: start; max-height: calc(100vh - 48px); overflow: auto; }
+  }
+  @media (max-width: 1199px) {
+    .toc { display: none; }
+    .otp { display: block; max-width: 68ch; border: 1px solid var(--line); border-radius: 6px; margin: 0 0 24px; }
+    .otp summary { min-height: 44px; display: flex; align-items: center; padding: 0 16px; font-size: 14px; font-weight: 500; cursor: pointer; }
+    .otp ul { padding: 0 16px 12px; }
+    .otp a { display: block; padding: 10px 0; color: var(--ink); text-decoration: none; font-size: 15px; }
+  }
+  .table-wrap {
+    overflow-x: auto; margin: 16px 0 20px; -webkit-overflow-scrolling: touch;
+    /* Edge shadows that show only when there is more table to scroll to. */
+    background:
+      linear-gradient(to right, #fff 30%, rgba(255,255,255,0)) 0 0,
+      linear-gradient(to left, #fff 30%, rgba(255,255,255,0)) 100% 0,
+      radial-gradient(farthest-side at 0 50%, rgba(31,41,51,.16), rgba(31,41,51,0)) 0 0,
+      radial-gradient(farthest-side at 100% 50%, rgba(31,41,51,.16), rgba(31,41,51,0)) 100% 0;
+    background-repeat: no-repeat;
+    background-size: 40px 100%, 40px 100%, 14px 100%, 14px 100%;
+    background-attachment: local, local, scroll, scroll;
+  }
+  td code { overflow-wrap: break-word; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-weight: 500; color: var(--muted); font-size: 14px; border-bottom-color: var(--ink); }
+  th:first-child, td:first-child { padding-left: 0; }
+  blockquote { margin: 16px 0; padding: 10px 16px; border-left: 4px solid var(--ink); background: var(--soft); border-radius: 4px; }
+  blockquote p:last-child { margin: 0; }
+  .pagefoot { max-width: 760px; margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--line); }
+  .prevnext { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .prevnext a { display: block; border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; text-decoration: none; font-weight: 500; }
+  .prevnext a:hover { border-color: var(--ink); }
+  .prevnext a span { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+  .prevnext .next { text-align: right; grid-column: 2; }
+  .edit { margin-top: 20px; font-size: 14px; color: var(--muted); }
+  .edit a { color: var(--muted); }
+  footer { padding: 32px 0 48px; color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); }
+  footer a { color: var(--muted); }
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: minmax(0, 1fr); gap: 0; padding-top: 0; }
+    .side { display: none; }
+    .mnav { display: block; border-bottom: 1px solid var(--line); margin: 0 -20px 28px; padding: 0 20px; }
+    .mnav summary { cursor: pointer; padding: 14px 0; min-height: 44px; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+    .mnav summary::-webkit-details-marker { display: none; }
+    .mnav summary::after { content: "+"; font-size: 20px; font-weight: 400; color: var(--ink); }
+    .mnav[open] summary::after { content: "\2212"; }
+    .mnav summary b { color: var(--ink); font-weight: 500; text-transform: none; letter-spacing: 0; font-size: 15px; margin-left: 6px; }
+    .mnav ul { margin: 0 0 12px; }
+    .mnav li a { margin-left: 0; padding: 11px 12px; }
+  }
+  @media (max-width: 640px) {
+    body { font-size: 16px; }
+    h1 { font-size: 30px; }
+    h2 { font-size: 22px; margin-top: 36px; }
+    nav a.hide-sm { display: none; }
+    .copy { min-height: 44px; min-width: 72px; }
+    th, td { padding: 9px 8px; font-size: 14px; }
+    /* Wide tables become stacked cards; each cell shows its column name. */
+    .table-wrap.wide { background: none; overflow: visible; }
+    .table-wrap.wide thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .table-wrap.wide tr, .table-wrap.wide td { display: block; }
+    .table-wrap.wide tr { padding: 12px 0; border-bottom: 1px solid var(--line); }
+    .table-wrap.wide td { border: 0; padding: 4px 0; font-size: 15px; }
+    .table-wrap.wide td::before { content: attr(data-label); display: block; font-size: 12px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 2px; }
+    .table-wrap.wide td:first-child { font-weight: 700; }
+    .table-wrap.wide td:first-child::before { display: none; }
+    .prevnext { grid-template-columns: 1fr; }
+    .prevnext .next { grid-column: 1; }
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="../">OSS-DLP</a>
+    <nav>
+      <a class="hide-sm" href="../#how">How it works</a>
+      <a class="hide-sm" href="../#self-host">Self-host</a>
+      <a href="start.html" aria-current="page">Docs</a>
+      <a href="https://github.com/Harshil-Jani/oss-dlp">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap layout">
+  <aside class="side" aria-label="Docs">
+    <div class="label">Docs</div>
+    <nav>
+<ul>
+<li><a href="start.html">Start here</a></li>
+<li><a href="deploy.html">Install on a server</a></li>
+<li><a href="slack.html">Connect Slack</a></li>
+<li><a href="telegram.html">Connect Telegram</a></li>
+<li><a href="admin.html">Use the dashboard</a></li>
+<li><a href="detection.html">What it detects</a></li>
+<li><a href="troubleshooting.html" aria-current="page">Troubleshooting</a></li>
+<li><a href="demo.html">Try the demo</a></li>
+</ul>
+    </nav>
+  </aside>
+  <main>
+    <details class="mnav">
+      <summary><span>Docs<b>Troubleshooting</b></span></summary>
+      <nav aria-label="Docs">
+<ul>
+<li><a href="start.html">Start here</a></li>
+<li><a href="deploy.html">Install on a server</a></li>
+<li><a href="slack.html">Connect Slack</a></li>
+<li><a href="telegram.html">Connect Telegram</a></li>
+<li><a href="admin.html">Use the dashboard</a></li>
+<li><a href="detection.html">What it detects</a></li>
+<li><a href="troubleshooting.html" aria-current="page">Troubleshooting</a></li>
+<li><a href="demo.html">Try the demo</a></li>
+</ul>
+      </nav>
+    </details>
+    <article>
+<h1 id="troubleshooting">Troubleshooting</h1>
+<p>Find what you see in the tables below. Most problems show up as one line in the log:</p>
+<details class="otp">
+<summary>On this page (7 sections)</summary>
+<ul>
+<li><a href="#check-these-first">Check these first</a></li>
+<li><a href="#starting-up">Starting up</a></li>
+<li><a href="#slack">Slack</a></li>
+<li><a href="#telegram">Telegram</a></li>
+<li><a href="#dashboard">Dashboard</a></li>
+<li><a href="#audit-log">Audit log</a></li>
+<li><a href="#still-stuck">Still stuck?</a></li>
+</ul>
+</details>
+<div class="codebox"><button class="copy" type="button" aria-live="polite">Copy</button><pre><code class="language-bash">docker compose logs -f slack telegram
+</code></pre></div>
+<p>After you change <code>.env</code>, run <code>docker compose <span class="nw">--profile</span> slack <span class="nw">--profile</span> telegram up <span class="nw">-d</span></code> again
+(leave out the profiles you do not use). After you change <code>ossdlp.yaml</code>, restart the connector,
+for example <code>docker compose restart slack</code>.</p>
+<h2 id="check-these-first">Check these first<a class="headerlink" href="#check-these-first" title="Link to this section">#</a></h2>
+<p>Most "nothing happens" reports come down to one of these:</p>
+<ol>
+<li><strong>The bot is not in the channel.</strong> Slack only sends the bot messages from channels it was
+   invited to. Run <code>/invite <span class="nw">@OSS-DLP</span></code> in each channel to guard, and in the admin channel.</li>
+<li><strong>The admin is not in the channel.</strong> The owner or admin who installed the Slack app must be
+   a member of each guarded channel. Slack lets owners and admins delete messages in channels
+   they are part of.</li>
+<li><strong>The Telegram bot is not an admin with Delete messages.</strong> Without admin rights the bot does
+   not even see normal messages (privacy mode). Without the Delete messages right, every
+   removal fails.</li>
+<li><strong>The channel or chat is in <code>alert</code> or <code>off</code> mode.</strong> In <code>alert</code> mode nothing is deleted, by
+   design. Check <code>mode</code>, <code>channels</code> and <code>telegram.chats</code> in <code>ossdlp.yaml</code>.</li>
+<li><strong>The Telegram author never pressed Start.</strong> The bot can only send its private note to
+   people who have sent <code>/start</code> to it. The group notice still works.</li>
+</ol>
+<h2 id="starting-up">Starting up<a class="headerlink" href="#starting-up" title="Link to this section">#</a></h2>
+<div class="table-wrap wide"><table>
+<thead>
+<tr>
+<th>You see</th>
+<th>Cause</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="You see"><code>docker compose pull</code> stops with <code>denied</code></td>
+<td data-label="Cause">The OSS-DLP image is not published yet</td>
+<td data-label="Fix">Skip <code>pull</code>. <code>docker compose <span class="nw">--profile</span> slack up <span class="nw">-d</span></code> (with your profiles) builds the image from your copy of the code</td>
+</tr>
+<tr>
+<td data-label="You see"><code>bind source path does not exist: .../ossdlp.yaml</code></td>
+<td data-label="Cause"><code>ossdlp.yaml</code> is missing</td>
+<td data-label="Fix">Run <code>./scripts/init.sh</code> or <code>cp ossdlp.example.yaml ossdlp.yaml</code></td>
+</tr>
+<tr>
+<td data-label="You see"><code>... is a directory; copy ossdlp.example.yaml to ossdlp.yaml</code></td>
+<td data-label="Cause">Docker made a folder because <code>ossdlp.yaml</code> was missing</td>
+<td data-label="Fix">Delete the folder, then <code>cp ossdlp.example.yaml ossdlp.yaml</code></td>
+</tr>
+<tr>
+<td data-label="You see"><code>error: OSSDLP_VAULT_KEY is not set</code></td>
+<td data-label="Cause">Keys were not generated</td>
+<td data-label="Fix">Run <code>./scripts/init.sh</code> on a fresh folder, or add the keys from <code>ossdlp keygen</code></td>
+</tr>
+<tr>
+<td data-label="You see"><code>unknown config keys: ...</code></td>
+<td data-label="Cause">A typo in <code>ossdlp.yaml</code></td>
+<td data-label="Fix">Fix the key name. Every valid key is listed in <a href="slack.html#config">Connect Slack</a></td>
+</tr>
+<tr>
+<td data-label="You see">A service says <code>unhealthy</code> in <code>docker compose ps</code></td>
+<td data-label="Cause">The connector lost its connection, or a token is wrong</td>
+<td data-label="Fix">Read <code>docker compose logs &lt;service&gt;</code> for the error line</td>
+</tr>
+</tbody>
+</table>
+</div><h2 id="slack">Slack<a class="headerlink" href="#slack" title="Link to this section">#</a></h2>
+<div class="table-wrap wide"><table>
+<thead>
+<tr>
+<th>You see</th>
+<th>Cause</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="You see"><code>error: missing environment variables: SLACK_...</code></td>
+<td data-label="Cause">A token is not in <code>.env</code></td>
+<td data-label="Fix">Fill the Slack tokens in <code>.env</code>, then <code>up <span class="nw">-d</span></code>. Without Docker, run <code>set <span class="nw">-a;</span> source .env; set +a</code> first</td>
+</tr>
+<tr>
+<td data-label="You see"><code>error: Slack rejected SLACK_APP_TOKEN: invalid_auth</code></td>
+<td data-label="Cause">The app-level token is wrong or was revoked</td>
+<td data-label="Fix">Make a new app-level token with <code>connections:write</code></td>
+</tr>
+<tr>
+<td data-label="You see"><code>error: Slack rejected SLACK_BOT_TOKEN: invalid_auth</code></td>
+<td data-label="Cause">The bot token is wrong or was revoked</td>
+<td data-label="Fix">Copy the Bot User OAuth Token again from <strong>OAuth &amp; Permissions</strong></td>
+</tr>
+<tr>
+<td data-label="You see">Nothing happens in a channel</td>
+<td data-label="Cause">The bot is not in it, or the channel is <code>off</code></td>
+<td data-label="Fix"><code>/invite <span class="nw">@OSS-DLP</span></code> and check <code>channels</code> in <code>ossdlp.yaml</code></td>
+</tr>
+<tr>
+<td data-label="You see">Admin channel says <code>cant_delete_message</code></td>
+<td data-label="Cause">The token's user cannot delete that message</td>
+<td data-label="Fix">Install the app as an owner or admin, and add that person to the channel</td>
+</tr>
+<tr>
+<td data-label="You see">No alerts in the admin channel</td>
+<td data-label="Cause"><code>admin_channel</code> is empty or wrong, or the bot is not in that channel</td>
+<td data-label="Fix">Set the channel ID in <code>ossdlp.yaml</code>, invite the bot, restart the connector</td>
+</tr>
+<tr>
+<td data-label="You see">Self-DM test does nothing</td>
+<td data-label="Cause">The installed app has no <code>message.im</code> user event or <code>im:history</code> user scope, or was not reinstalled after the manifest changed</td>
+<td data-label="Fix">Update the manifest, reinstall, copy the new <code><span class="nw">xoxp-...</span></code> token into <code>.env</code></td>
+</tr>
+<tr>
+<td data-label="You see">The dashboard shows ids instead of names</td>
+<td data-label="Cause">The app was installed before the display scopes were added</td>
+<td data-label="Fix">Reinstall the app from the current manifest and copy the new tokens into <code>.env</code></td>
+</tr>
+<tr>
+<td data-label="You see">Restore says <code>channel_not_found</code></td>
+<td data-label="Cause">The bot could not open a DM with the author</td>
+<td data-label="Fix">Check the app's Messages tab is on (it is in the manifest)</td>
+</tr>
+<tr>
+<td data-label="You see">Deletes fail with <code>enterprise_is_restricted</code></td>
+<td data-label="Cause">Slack on Enterprise Grid can refuse deletes. Enterprise Grid is untested</td>
+<td data-label="Fix">Open an issue with the log line</td>
+</tr>
+</tbody>
+</table>
+</div><h2 id="telegram">Telegram<a class="headerlink" href="#telegram" title="Link to this section">#</a></h2>
+<div class="table-wrap wide"><table>
+<thead>
+<tr>
+<th>You see</th>
+<th>Cause</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="You see"><code>error: missing environment variable: TELEGRAM_BOT_TOKEN</code></td>
+<td data-label="Cause">Token not in <code>.env</code></td>
+<td data-label="Fix">Put it in <code>.env</code>, then <code>up <span class="nw">-d</span></code> again</td>
+</tr>
+<tr>
+<td data-label="You see"><code>error: Telegram rejected TELEGRAM_BOT_TOKEN: 401 Unauthorized</code></td>
+<td data-label="Cause">The token is wrong or was revoked</td>
+<td data-label="Fix">Copy the token again from @BotFather</td>
+</tr>
+<tr>
+<td data-label="You see"><code>409 Conflict: another poller or a webhook is active for this bot</code></td>
+<td data-label="Cause">Another copy of the bot is running, or a webhook is set</td>
+<td data-label="Fix">Run one copy only, or delete the webhook (<code>deleteWebhook</code>)</td>
+</tr>
+<tr>
+<td data-label="You see">Nothing happens in a group</td>
+<td data-label="Cause">The bot is not an admin (privacy mode hides messages), or the chat is <code>off</code></td>
+<td data-label="Fix">Make it an admin with Delete messages; check <code>telegram.chats</code></td>
+</tr>
+<tr>
+<td data-label="You see">Admin chat says <code>message can't be deleted</code></td>
+<td data-label="Cause">The message is older than 48 hours, or the bot lacks Delete messages</td>
+<td data-label="Fix">Make the bot an admin with Delete messages</td>
+</tr>
+<tr>
+<td data-label="You see"><code>dm_skipped</code> in the audit log</td>
+<td data-label="Cause">The author never started a chat with the bot</td>
+<td data-label="Fix">Ask people to open the bot and press Start once</td>
+</tr>
+<tr>
+<td data-label="You see">No alerts in the admin chat</td>
+<td data-label="Cause"><code>telegram.admin_chat</code> is empty or wrong</td>
+<td data-label="Fix">Find the id in the log line <code>seeing chat_id ...</code>, put it in quotes in <code>ossdlp.yaml</code>, restart the connector</td>
+</tr>
+</tbody>
+</table>
+</div><h2 id="dashboard">Dashboard<a class="headerlink" href="#dashboard" title="Link to this section">#</a></h2>
+<div class="table-wrap wide"><table>
+<thead>
+<tr>
+<th>You see</th>
+<th>Cause</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="You see">The page does not load from your laptop</td>
+<td data-label="Cause">The dashboard only listens on the server's <code>127.0.0.1</code></td>
+<td data-label="Fix">Use an SSH tunnel: <code>ssh <span class="nw">-L</span> 8787:127.0.0.1:8787 you@server</code></td>
+</tr>
+<tr>
+<td data-label="You see"><code>400 Invalid host header</code> in the browser</td>
+<td data-label="Cause">The host name is not allowed</td>
+<td data-label="Fix">Add your host name to <code>OSSDLP_ALLOWED_HOSTS</code> in <code>.env</code></td>
+</tr>
+<tr>
+<td data-label="You see">Login lockout hits everyone at once</td>
+<td data-label="Cause">Behind a proxy, every login looks like it comes from one address</td>
+<td data-label="Fix">Set <code>FORWARDED_ALLOW_IPS=*</code> in <code>.env</code></td>
+</tr>
+<tr>
+<td data-label="You see">Everyone is signed out</td>
+<td data-label="Cause">Sessions live in memory, so a restart of the admin signs everyone out</td>
+<td data-label="Fix">Sign in again</td>
+</tr>
+</tbody>
+</table>
+</div><h2 id="audit-log">Audit log<a class="headerlink" href="#audit-log" title="Link to this section">#</a></h2>
+<div class="table-wrap wide"><table>
+<thead>
+<tr>
+<th>You see</th>
+<th>Cause</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="You see"><code>audit chain BROKEN at row N</code></td>
+<td data-label="Cause">A row was changed or removed after it was written</td>
+<td data-label="Fix">Keep the database file as evidence and look at row N</td>
+</tr>
+</tbody>
+</table>
+</div><h2 id="still-stuck">Still stuck?<a class="headerlink" href="#still-stuck" title="Link to this section">#</a></h2>
+<p><a href="https://github.com/Harshil-Jani/oss-dlp/issues">Open an issue</a> with the log line you see. Remove
+tokens and keys from anything you paste.</p>
+    </article>
+    <div class="pagefoot">
+      <nav class="prevnext" aria-label="Previous and next page">
+<a class="prev" href="detection.html"><span>Previous</span>What it detects</a>
+<a class="next" href="demo.html"><span>Next</span>Try the demo</a>
+      </nav>
+      <p class="edit"><a href="https://github.com/Harshil-Jani/oss-dlp/edit/main/docs/TROUBLESHOOTING.md">Edit this page on GitHub</a> &middot; <a href="https://github.com/Harshil-Jani/oss-dlp/blob/main/docs/TROUBLESHOOTING.md">View the markdown</a></p>
+    </div>
+  </main>
+<aside class="toc" aria-label="On this page">
+<div class="label">On this page</div>
+<ul>
+<li><a href="#check-these-first">Check these first</a></li>
+<li><a href="#starting-up">Starting up</a></li>
+<li><a href="#slack">Slack</a></li>
+<li><a href="#telegram">Telegram</a></li>
+<li><a href="#dashboard">Dashboard</a></li>
+<li><a href="#audit-log">Audit log</a></li>
+<li><a href="#still-stuck">Still stuck?</a></li>
+</ul>
+</aside>
+</div>
+
+<footer>
+  <div class="wrap">
+    <a href="https://github.com/Harshil-Jani/oss-dlp">github.com/Harshil-Jani/oss-dlp</a> &middot; AGPL-3.0
+  </div>
+</footer>
+
+<script>
+  document.querySelectorAll('.codebox .copy').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var pre = b.parentNode.querySelector('pre');
+      var text = pre.innerText.replace(/\n$/, '');
+      var done = function (label) {
+        b.textContent = label;
+        setTimeout(function () { b.textContent = 'Copy'; }, 2500);
+      };
+      var fail = function () {
+        var r = document.createRange();
+        r.selectNodeContents(pre);
+        var sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(r);
+        done('Press Ctrl+C');
+      };
+      if (!navigator.clipboard) { fail(); return; }
+      navigator.clipboard.writeText(text).then(function () { done('Copied'); }).catch(fail);
+    });
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,545 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin dashboard | OSS-DLP docs</title>
+<meta name="description" content="The OSS-DLP admin dashboard: findings, audit log, vault, access log, connectors, settings and security defaults.">
+<link rel="canonical" href="https://harshil-jani.github.io/oss-dlp/docs/admin.html">
+<link rel="icon" href="../assets/brand/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/brand/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="../assets/brand/icon-512.png">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Admin dashboard | OSS-DLP docs">
+<meta property="og:description" content="The OSS-DLP admin dashboard: findings, audit log, vault, access log, connectors, settings and security defaults.">
+<meta property="og:url" content="https://harshil-jani.github.io/oss-dlp/docs/admin.html">
+<meta property="og:image" content="https://harshil-jani.github.io/oss-dlp/assets/brand/social-card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,300;0,400;0,500;0,700;0,900;1,400&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #1f2933;
+    --muted: #52606d;
+    --line: #d9dee3;
+    --bg: #ffffff;
+    --soft: #f5f7f8;
+    --accent: #1f2933;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; scroll-padding-top: 16px; }
+  body {
+    margin: 0;
+    font-family: 'Roboto', sans-serif;
+    font-size: 17px;
+    line-height: 1.6;
+    color: var(--ink);
+    background: var(--bg);
+  }
+  a { color: var(--ink); }
+  .wrap { max-width: 1160px; margin: 0 auto; padding: 0 20px; }
+  header.top { border-bottom: 1px solid var(--line); }
+  header.top .wrap { display: flex; align-items: center; justify-content: space-between; height: 60px; }
+  .logo { font-weight: 900; font-size: 18px; letter-spacing: 0.2px; color: var(--ink); text-decoration: none; }
+  header nav a { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); text-decoration: none; margin-left: 20px; font-size: 15px; }
+  header nav a:hover, header nav a[aria-current] { color: var(--ink); }
+  .layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 56px; padding-top: 40px; padding-bottom: 64px; }
+  .layout > * { min-width: 0; }
+  .side { position: sticky; top: 24px; align-self: start; }
+  .side .label, .mnav summary { font-size: 13px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; }
+  .side ul, .mnav ul { list-style: none; padding: 0; margin: 10px 0 0; }
+  .side li a, .mnav li a { display: block; padding: 7px 12px; margin-left: -12px; border-radius: 6px; color: var(--muted); text-decoration: none; font-size: 15px; }
+  .side li a:hover, .mnav li a:hover { color: var(--ink); background: var(--soft); }
+  .side li a[aria-current], .mnav li a[aria-current] { color: var(--ink); background: var(--soft); font-weight: 500; }
+  .mnav { display: none; }
+  article { max-width: 760px; min-width: 0; }
+  article > p, article > ul, article > ol, article > blockquote { max-width: 68ch; }
+  h1 { font-size: 40px; line-height: 1.15; font-weight: 900; margin: 0 0 20px; }
+  h2 { font-size: 26px; line-height: 1.25; font-weight: 700; margin: 44px 0 12px; padding-top: 20px; border-top: 1px solid var(--line); }
+  h3 { font-size: 19px; line-height: 1.3; font-weight: 700; margin: 30px 0 8px; }
+  h4 { font-size: 17px; font-weight: 700; margin: 24px 0 6px; }
+  .headerlink { margin-left: 8px; color: var(--muted); text-decoration: none; font-weight: 400; opacity: 0; }
+  h2:hover .headerlink, h3:hover .headerlink, h4:hover .headerlink, .headerlink:focus { opacity: 1; }
+  p { margin: 0 0 14px; }
+  ul, ol { padding-left: 24px; margin: 0 0 14px; }
+  li { margin-bottom: 6px; }
+  li > ul, li > ol { margin: 6px 0 0; }
+  li.task { list-style: none; position: relative; margin-left: -24px; padding-left: 28px; }
+  li.task input { position: absolute; left: 0; top: 5px; margin: 0; width: 16px; height: 16px; accent-color: var(--ink); }
+  strong { font-weight: 700; }
+  code, pre { font-family: 'Roboto Mono', ui-monospace, monospace; font-size: 14px; }
+  code { background: var(--soft); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+  pre {
+    background: var(--soft); border: 1px solid var(--line); border-radius: 6px;
+    padding: 14px 16px; overflow-x: auto; margin: 0; white-space: pre; line-height: 1.55;
+  }
+  .nw { white-space: nowrap; }
+  pre code { background: none; padding: 0; overflow-wrap: normal; }
+  /* The Copy button is a tab above the block, so it never covers code. */
+  .codebox { margin: 16px 0; display: flex; flex-direction: column; }
+  .copy {
+    position: static; align-self: flex-end; margin: 0 0 -1px; min-height: 32px; padding: 0 12px;
+    font-family: 'Roboto', sans-serif; font-size: 13px; font-weight: 500;
+    border: 1px solid var(--line); border-bottom: 0; border-radius: 6px 6px 0 0;
+    background: var(--soft); color: var(--ink); cursor: pointer;
+  }
+  .copy:hover { border-color: var(--ink); border-bottom: 0; }
+  .codebox pre {
+    padding-right: 16px; border-top-right-radius: 0;
+    /* Edge shadows that show only when a long line scrolls. */
+    background:
+      linear-gradient(to right, #f5f7f8 30%, rgba(245,247,248,0)) 0 0,
+      linear-gradient(to left, #f5f7f8 30%, rgba(245,247,248,0)) 100% 0,
+      radial-gradient(farthest-side at 0 50%, rgba(31,41,51,.16), rgba(31,41,51,0)) 0 0,
+      radial-gradient(farthest-side at 100% 50%, rgba(31,41,51,.16), rgba(31,41,51,0)) 100% 0,
+      #f5f7f8;
+    background-repeat: no-repeat;
+    background-size: 40px 100%, 40px 100%, 14px 100%, 14px 100%, auto;
+    background-attachment: local, local, scroll, scroll, scroll;
+  }
+  /* On this page: right rail on wide screens, a fold-out list under the title otherwise. */
+  .toc { font-size: 14px; }
+  .toc .label { font-size: 12px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 8px; }
+  .toc ul, .otp ul { list-style: none; padding: 0; margin: 0; }
+  .toc li, .otp li { margin: 0; }
+  .toc a { display: block; padding: 4px 0 4px 12px; border-left: 1px solid var(--line); color: var(--muted); text-decoration: none; }
+  .toc a:hover { color: var(--ink); border-left-color: var(--ink); }
+  .otp { display: none; }
+  @media (min-width: 1200px) {
+    .wrap.layout { max-width: 1320px; grid-template-columns: 220px minmax(0, 760px) 200px; gap: 48px; }
+    .toc { position: sticky; top: 24px; align-self: start; max-height: calc(100vh - 48px); overflow: auto; }
+  }
+  @media (max-width: 1199px) {
+    .toc { display: none; }
+    .otp { display: block; max-width: 68ch; border: 1px solid var(--line); border-radius: 6px; margin: 0 0 24px; }
+    .otp summary { min-height: 44px; display: flex; align-items: center; padding: 0 16px; font-size: 14px; font-weight: 500; cursor: pointer; }
+    .otp ul { padding: 0 16px 12px; }
+    .otp a { display: block; padding: 10px 0; color: var(--ink); text-decoration: none; font-size: 15px; }
+  }
+  .table-wrap {
+    overflow-x: auto; margin: 16px 0 20px; -webkit-overflow-scrolling: touch;
+    /* Edge shadows that show only when there is more table to scroll to. */
+    background:
+      linear-gradient(to right, #fff 30%, rgba(255,255,255,0)) 0 0,
+      linear-gradient(to left, #fff 30%, rgba(255,255,255,0)) 100% 0,
+      radial-gradient(farthest-side at 0 50%, rgba(31,41,51,.16), rgba(31,41,51,0)) 0 0,
+      radial-gradient(farthest-side at 100% 50%, rgba(31,41,51,.16), rgba(31,41,51,0)) 100% 0;
+    background-repeat: no-repeat;
+    background-size: 40px 100%, 40px 100%, 14px 100%, 14px 100%;
+    background-attachment: local, local, scroll, scroll;
+  }
+  td code { overflow-wrap: break-word; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-weight: 500; color: var(--muted); font-size: 14px; border-bottom-color: var(--ink); }
+  th:first-child, td:first-child { padding-left: 0; }
+  blockquote { margin: 16px 0; padding: 10px 16px; border-left: 4px solid var(--ink); background: var(--soft); border-radius: 4px; }
+  blockquote p:last-child { margin: 0; }
+  .pagefoot { max-width: 760px; margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--line); }
+  .prevnext { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .prevnext a { display: block; border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; text-decoration: none; font-weight: 500; }
+  .prevnext a:hover { border-color: var(--ink); }
+  .prevnext a span { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+  .prevnext .next { text-align: right; grid-column: 2; }
+  .edit { margin-top: 20px; font-size: 14px; color: var(--muted); }
+  .edit a { color: var(--muted); }
+  footer { padding: 32px 0 48px; color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); }
+  footer a { color: var(--muted); }
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: minmax(0, 1fr); gap: 0; padding-top: 0; }
+    .side { display: none; }
+    .mnav { display: block; border-bottom: 1px solid var(--line); margin: 0 -20px 28px; padding: 0 20px; }
+    .mnav summary { cursor: pointer; padding: 14px 0; min-height: 44px; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+    .mnav summary::-webkit-details-marker { display: none; }
+    .mnav summary::after { content: "+"; font-size: 20px; font-weight: 400; color: var(--ink); }
+    .mnav[open] summary::after { content: "\2212"; }
+    .mnav summary b { color: var(--ink); font-weight: 500; text-transform: none; letter-spacing: 0; font-size: 15px; margin-left: 6px; }
+    .mnav ul { margin: 0 0 12px; }
+    .mnav li a { margin-left: 0; padding: 11px 12px; }
+  }
+  @media (max-width: 640px) {
+    body { font-size: 16px; }
+    h1 { font-size: 30px; }
+    h2 { font-size: 22px; margin-top: 36px; }
+    nav a.hide-sm { display: none; }
+    .copy { min-height: 44px; min-width: 72px; }
+    th, td { padding: 9px 8px; font-size: 14px; }
+    /* Wide tables become stacked cards; each cell shows its column name. */
+    .table-wrap.wide { background: none; overflow: visible; }
+    .table-wrap.wide thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .table-wrap.wide tr, .table-wrap.wide td { display: block; }
+    .table-wrap.wide tr { padding: 12px 0; border-bottom: 1px solid var(--line); }
+    .table-wrap.wide td { border: 0; padding: 4px 0; font-size: 15px; }
+    .table-wrap.wide td::before { content: attr(data-label); display: block; font-size: 12px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 2px; }
+    .table-wrap.wide td:first-child { font-weight: 700; }
+    .table-wrap.wide td:first-child::before { display: none; }
+    .prevnext { grid-template-columns: 1fr; }
+    .prevnext .next { grid-column: 1; }
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="../">OSS-DLP</a>
+    <nav>
+      <a class="hide-sm" href="../#how">How it works</a>
+      <a class="hide-sm" href="../#self-host">Self-host</a>
+      <a href="start.html" aria-current="page">Docs</a>
+      <a href="https://github.com/Harshil-Jani/oss-dlp">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap layout">
+  <aside class="side" aria-label="Docs">
+    <div class="label">Docs</div>
+    <nav>
+<ul>
+<li><a href="start.html">Start here</a></li>
+<li><a href="deploy.html">Install on a server</a></li>
+<li><a href="slack.html">Connect Slack</a></li>
+<li><a href="telegram.html">Connect Telegram</a></li>
+<li><a href="admin.html" aria-current="page">Use the dashboard</a></li>
+<li><a href="detection.html">What it detects</a></li>
+<li><a href="troubleshooting.html">Troubleshooting</a></li>
+<li><a href="demo.html">Try the demo</a></li>
+</ul>
+    </nav>
+  </aside>
+  <main>
+    <details class="mnav">
+      <summary><span>Docs<b>Use the dashboard</b></span></summary>
+      <nav aria-label="Docs">
+<ul>
+<li><a href="start.html">Start here</a></li>
+<li><a href="deploy.html">Install on a server</a></li>
+<li><a href="slack.html">Connect Slack</a></li>
+<li><a href="telegram.html">Connect Telegram</a></li>
+<li><a href="admin.html" aria-current="page">Use the dashboard</a></li>
+<li><a href="detection.html">What it detects</a></li>
+<li><a href="troubleshooting.html">Troubleshooting</a></li>
+<li><a href="demo.html">Try the demo</a></li>
+</ul>
+      </nav>
+    </details>
+    <article>
+<h1 id="admin-dashboard">Admin dashboard</h1>
+<p><code>ossdlp serve</code> runs the admin API and the dashboard in one process, on
+<strong><a href="http://127.0.0.1:8787">http://127.0.0.1:8787</a></strong> by default. It reads the same SQLite store as the Slack connector,
+so both can run side by side.</p>
+<details class="otp">
+<summary>On this page (7 sections)</summary>
+<ul>
+<li><a href="#run-it">Run it</a></li>
+<li><a href="#screens">Screens</a></li>
+<li><a href="#names-instead-of-slack-ids">Names instead of Slack ids</a></li>
+<li><a href="#two-logs">Two logs</a></li>
+<li><a href="#security">Security</a></li>
+<li><a href="#api">API</a></li>
+<li><a href="#not-in-this-version">Not in this version</a></li>
+</ul>
+</details>
+<h2 id="run-it">Run it<a class="headerlink" href="#run-it" title="Link to this section">#</a></h2>
+<p>If you set up with Docker (<a href="start.html">Start here</a>), the dashboard is already running as the
+<code>admin</code> service. The steps below are for running it without Docker.</p>
+<div class="codebox"><button class="copy" type="button" aria-live="polite">Copy</button><pre><code class="language-bash"># once: build the UI (needs Node 20.19+ or 22.12+)
+cd admin &amp;&amp; npm ci &amp;&amp; npm run build &amp;&amp; cd ..
+
+# set a password (12+ characters). `ossdlp keygen` prints one.
+echo &quot;OSSDLP_ADMIN_PASSWORD=...&quot; &gt;&gt; .env
+
+set -a; source .env; set +a
+uv run ossdlp serve --config ossdlp.yaml
+</code></pre></div>
+<p>Open <a href="http://127.0.0.1:8787">http://127.0.0.1:8787</a> and sign in with <code>OSSDLP_ADMIN_PASSWORD</code>.</p>
+<p>If <code>OSSDLP_ADMIN_PASSWORD</code> is not set, <code>serve</code> makes a random one for that run and prints it
+once to the terminal. It changes on every restart, so set it in <code>.env</code> for anything but a
+quick look.</p>
+<p>With Docker, <code>docker compose <span class="nw">--profile</span> slack <span class="nw">--profile</span> telegram up <span class="nw">-d</span></code> starts the dashboard
+with the connectors (<code><span class="nw">--profile</span> admin</code> for the dashboard alone). It is published on the host's loopback only
+(<code>127.0.0.1:8787</code>). For HTTPS behind a reverse proxy, see <a href="deploy.html#5-https-for-the-dashboard-optional">Install on a server</a>.</p>
+<div class="table-wrap wide"><table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Option"><code><span class="nw">--host</span></code></td>
+<td data-label="Default"><code>127.0.0.1</code></td>
+<td data-label="What it does">Bind address. Anything other than localhost prints a warning</td>
+</tr>
+<tr>
+<td data-label="Option"><code><span class="nw">--port</span></code></td>
+<td data-label="Default"><code>8787</code></td>
+<td data-label="What it does">Port</td>
+</tr>
+<tr>
+<td data-label="Option"><code><span class="nw">--config</span></code></td>
+<td data-label="Default"><code>$OSSDLP_CONFIG</code> or <code>ossdlp.yaml</code></td>
+<td data-label="What it does">Config shown on the Settings screen and used by restore</td>
+</tr>
+<tr>
+<td data-label="Option"><code>OSSDLP_ALLOWED_HOSTS</code></td>
+<td data-label="Default">empty</td>
+<td data-label="What it does">Extra host names to accept (comma separated), for a reverse proxy</td>
+</tr>
+<tr>
+<td data-label="Option"><code>FORWARDED_ALLOW_IPS</code></td>
+<td data-label="Default"><code>127.0.0.1</code></td>
+<td data-label="What it does">Proxies whose <code><span class="nw">X-Forwarded-*</span></code> headers are trusted (uvicorn). Behind a proxy in Docker set <code>*</code>, so the cookie is <code>Secure</code> and the lockout sees real client addresses</td>
+</tr>
+</tbody>
+</table>
+</div><h2 id="screens">Screens<a class="headerlink" href="#screens" title="Link to this section">#</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Screen</th>
+<th>What it shows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Screen">Overview</td>
+<td data-label="What it shows">Pick 7, 14, 30 or 90 days. Findings, removed, alerts, failed actions (each with the change against the previous period of the same length and a Slack / Telegram split) and vault entries; findings per day stacked by connector; connectors at a glance; what leaked by type; recent findings; audit chain status. Days are IST calendar days</td>
+</tr>
+<tr>
+<td data-label="Screen">Findings</td>
+<td data-label="What it shows">Every removal and alert, masked. Type chips with counts, a tool switch, search (names too), more filters (channel, user, dates), export CSV. Click a row for every field, the full fingerprint and the vault entry</td>
+</tr>
+<tr>
+<td data-label="Screen">Audit log</td>
+<td data-label="What it shows">Detections only (removals, alerts, failed actions), same chips, audit chain status, export CSV. The row panel has the full detail and fingerprint</td>
+</tr>
+<tr>
+<td data-label="Screen">Vault</td>
+<td data-label="What it shows">Removed originals, metadata only. <strong>Unlock</strong> shows the original once, for 60 seconds, after you give a reason (10 characters or more) and links to the access log row it wrote. <strong>Restore</strong> sends it to its author by DM from the bot (Slack only)</td>
+</tr>
+<tr>
+<td data-label="Screen">Access log</td>
+<td data-label="What it shows">Failed logins, lockouts, vault unlocks and restores (actor, reason, time), automatic purges. Its own chain status and CSV export. Successful logins are not recorded</td>
+</tr>
+<tr>
+<td data-label="Screen">Connectors</td>
+<td data-label="What it shows">One row per connector: connected or not, workspace or bot, mode, last finding. Open a row for what it can and cannot do, users, chats and permissions (missing scopes in red)</td>
+</tr>
+<tr>
+<td data-label="Screen">Settings</td>
+<td data-label="What it shows"><code>ossdlp.yaml</code> as the connector sees it: channel mode, DMs, admin channel, overrides, vault expiry, restore. Read-only in this version</td>
+</tr>
+</tbody>
+</table>
+</div><p>Every time on screen and in the chart is India Standard Time. On a phone the sidebar becomes a
+bottom bar (Overview, Findings, Audit log, Vault, More) and tables become stacked rows.</p>
+<p>Set <code>OSSDLP_HELP_URL</code> (for example a <code>https://wa.me/...</code> link) to show "Help on WhatsApp" in the
+sidebar. It is hidden when unset.</p>
+<h2 id="names-instead-of-slack-ids">Names instead of Slack ids<a class="headerlink" href="#names-instead-of-slack-ids" title="Link to this section">#</a></h2>
+<p>People, channels and DMs are shown by name: "Asha Rao", "#eng", "Your DM (notes to self)",
+"DM with Asha Rao", "Group DM: Asha Rao, Ravi K". Hover a name to see the Slack id.</p>
+<ul>
+<li>Names are looked up with <code>users.info</code> and <code>conversations.info</code> and cached in the <code>names</code>
+  table for 24 hours. The audit and access logs keep the ids (stable, part of the hash
+  chain); names are display only.</li>
+<li>DMs and group DMs are looked up with the admin's user token, because the bot is not a
+  member of them.</li>
+<li>Needs the scopes <code>users:read</code>, <code>channels:read</code>, <code>groups:read</code> (bot) and <code>im:read</code>,
+  <code>mpim:read</code> (admin user). Until the app is reinstalled with them, the dashboard shows ids,
+  and a failed lookup is retried after 5 minutes (failures are never stored).</li>
+<li>Search matches names that have been looked up at least once.</li>
+</ul>
+<h2 id="two-logs">Two logs<a class="headerlink" href="#two-logs" title="Link to this section">#</a></h2>
+<div class="table-wrap wide"><table>
+<thead>
+<tr>
+<th>Log</th>
+<th>Table</th>
+<th>What is in it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Log">Audit log</td>
+<td data-label="Table"><code>audit</code></td>
+<td data-label="What is in it">Detections: removals, alerts, failed actions. Masked value and keyed fingerprint, never the raw value</td>
+</tr>
+<tr>
+<td data-label="Log">Access log</td>
+<td data-label="Table"><code>access_log</code></td>
+<td data-label="What is in it">Who touched originals or failed to get in: failed logins, lockouts, vault unlocks (allowed or refused), restores, purges. Actor, reason, time</td>
+</tr>
+</tbody>
+</table>
+</div><p>Each has its own hash chain and its own verify (<code>ossdlp audit verify</code>, <code>ossdlp access verify</code>,
+and the status shown on each page). Older versions wrote admin logins, unlocks, restores and
+purges into <code>audit</code>; those rows stay there (removing them would break the chain) and are
+filtered out of every view and export.</p>
+<h2 id="security">Security<a class="headerlink" href="#security" title="Link to this section">#</a></h2>
+<ul>
+<li><strong>Bound to localhost</strong> by default. Requests with any other <code>Host</code> header are refused
+  (this also blocks DNS-rebinding tricks). To reach it from elsewhere, put it behind an HTTPS
+  reverse proxy and add the host name to <code>OSSDLP_ALLOWED_HOSTS</code>.</li>
+<li><strong>One admin, one password.</strong> Wrong passwords are written to the access log. After 5 wrong
+  tries from one address in 15 minutes, login is refused for 15 minutes and a lockout row is
+  written. Successful logins are not recorded.</li>
+<li><strong>Session cookie:</strong> random id, httpOnly, <code>SameSite=Strict</code>, <code>Secure</code> when served over
+  HTTPS, 12 hours. Sessions live in memory, so restarting <code>serve</code> signs everyone out.</li>
+<li><strong>CSRF:</strong> every write needs the session's token in an <code><span class="nw">X-CSRF-Token</span></code> header (the UI reads
+  it from the <code>ossdlp_csrf</code> cookie).</li>
+<li><strong>Vault:</strong> lists never include ciphertext or plaintext. The original is returned only by
+  <code>POST /api/vault/{id}/unlock</code>, with <code><span class="nw">Cache-Control:</span> <span class="nw">no-store</span></code>, and only after a reason is
+  given. Every unlock and restore is in the access log as <code><span class="nw">dashboard-admin</span></code> with the reason.</li>
+<li><strong>Headers:</strong> <code><span class="nw">Content-Security-Policy</span></code> (self only), <code><span class="nw">X-Frame-Options:</span> DENY</code>,
+  <code><span class="nw">Referrer-Policy:</span> <span class="nw">no-referrer</span></code>, <code><span class="nw">Cache-Control:</span> <span class="nw">no-store</span></code> on the API.</li>
+<li><strong>No telemetry.</strong> The UI kit's telemetry ping is switched off and fonts are bundled, so the
+  dashboard makes no requests outside your server.</li>
+</ul>
+<h2 id="api">API<a class="headerlink" href="#api" title="Link to this section">#</a></h2>
+<p>All routes are under <code>/api</code> and need a session, except <code>POST /api/auth/login</code>,
+<code>GET /api/health</code> (<code>{ok, version, demo}</code>, for health checks) and <code>/healthz</code>. Lists follow react-admin's simple REST style:</p>
+<div class="codebox"><button class="copy" type="button" aria-live="polite">Copy</button><pre><code>GET /api/findings?sort=[&quot;id&quot;,&quot;DESC&quot;]&amp;range=[0,24]&amp;filter={&quot;entity_type&quot;:&quot;pan&quot;}
+-&gt; Content-Range: findings 0-24/319   X-Total-Count: 319
+</code></pre></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Method and path</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Method and path"><code>POST /api/auth/login</code> <code>{password}</code></td>
+<td data-label="What it does">Start a session</td>
+</tr>
+<tr>
+<td data-label="Method and path"><code>POST /api/auth/logout</code></td>
+<td data-label="What it does">End it</td>
+</tr>
+<tr>
+<td data-label="Method and path"><code>GET /api/auth/me</code></td>
+<td data-label="What it does">Who is signed in, plus <code>demo</code>, <code>version</code> and <code>help_url</code></td>
+</tr>
+<tr>
+<td data-label="Method and path"><code>GET /api/findings</code>, <code>GET /api/findings/{id}</code></td>
+<td data-label="What it does">Removals and alerts, with <code>user_name</code>, <code>channel_name</code>, <code>workspace_name</code>. Filters: <code>entity_type</code>, <code>channel</code>, <code>user</code>, <code>action</code>, <code>result</code>, <code>date_gte</code>, <code>date_lte</code>, <code>q</code> (also matches names)</td>
+</tr>
+<tr>
+<td data-label="Method and path"><code>GET /api/audit</code>, <code>GET /api/audit/{id}</code></td>
+<td data-label="What it does">Detection rows, same filters</td>
+</tr>
+<tr>
+<td data-label="Method and path"><code>GET /api/findings/facets?filter=...</code>, <code>GET /api/audit/facets?filter=...</code></td>
+<td data-label="What it does"><code>{entity_type: {pan: 2, ...}, tool: {slack: 4, ...}}</code>. Each facet honours every other filter but not its own</td>
+</tr>
+<tr>
+<td data-label="Method and path"><code>GET /api/audit/verify</code></td>
+<td data-label="What it does"><code>{ok, rows, first_bad_id}</code> for the whole audit chain</td>
+</tr>
+<tr>
+<td data-label="Method and path"><code>GET /api/audit/export.csv?filter=...</code></td>
+<td data-label="What it does">Streamed CSV of detections, same filters</td>
+</tr>
+<tr>
+<td data-label="Method and path"><code>GET /api/access</code>, <code>GET /api/access/{id}</code></td>
+<td data-label="What it does">Access log. Filters: <code>action</code>, <code>result</code>, <code>actor</code>, <code>target</code>, <code>date_gte</code>, <code>date_lte</code>, <code>q</code></td>
+</tr>
+<tr>
+<td data-label="Method and path"><code>GET /api/access/verify</code></td>
+<td data-label="What it does"><code>{ok, rows, first_bad_id}</code> for the access chain</td>
+</tr>
+<tr>
+<td data-label="Method and path"><code>GET /api/access/export.csv?filter=...</code></td>
+<td data-label="What it does">CSV of the access log</td>
+</tr>
+<tr>
+<td data-label="Method and path"><code>GET /api/vault</code>, <code>GET /api/vault/{id}</code></td>
+<td data-label="What it does">Metadata: id, created, expires, channel, user, entity types</td>
+</tr>
+<tr>
+<td data-label="Method and path"><code>POST /api/vault/{id}/unlock</code> <code>{reason}</code></td>
+<td data-label="What it does">The original text, once, and the <code>access_id</code> of the access log row. Reason 10 to 500 characters</td>
+</tr>
+<tr>
+<td data-label="Method and path"><code>POST /api/vault/{id}/restore</code> <code>{reason}</code></td>
+<td data-label="What it does">DM the original to its author; returns <code>access_id</code>. Same reason rule</td>
+</tr>
+<tr>
+<td data-label="Method and path"><code>GET /api/connectors</code>, <code>GET /api/connectors/slack</code></td>
+<td data-label="What it does">Connection status, ids, scopes, events, capabilities, <code>mode</code> (from <code>ossdlp.yaml</code>), <code>last_event_at</code> and <code>findings_count</code></td>
+</tr>
+<tr>
+<td data-label="Method and path"><code>GET /api/config</code></td>
+<td data-label="What it does">Current <code>ossdlp.yaml</code>, read-only</td>
+</tr>
+<tr>
+<td data-label="Method and path"><code>GET /api/stats?days=14</code></td>
+<td data-label="What it does">Overview numbers for the last <code>days</code> (1 to 90) IST days: <code>totals</code> (findings = removed + alerted + failed, plus vault entries), <code>previous</code> (same numbers for the period before), <code>by_tool</code>, <code>by_day</code> (removed, alerted, failed, slack, telegram), <code>by_entity_type</code>, <code>latest</code>, <code>chain</code></td>
+</tr>
+</tbody>
+</table>
+</div><h2 id="not-in-this-version">Not in this version<a class="headerlink" href="#not-in-this-version" title="Link to this section">#</a></h2>
+<ul>
+<li>Editing settings from the dashboard (edit <code>ossdlp.yaml</code> and restart the connector).</li>
+<li>More than one admin, roles, SSO.</li>
+<li>Dismiss or mark a finding as a false positive.</li>
+</ul>
+    </article>
+    <div class="pagefoot">
+      <nav class="prevnext" aria-label="Previous and next page">
+<a class="prev" href="telegram.html"><span>Previous</span>Connect Telegram</a>
+<a class="next" href="detection.html"><span>Next</span>What it detects</a>
+      </nav>
+      <p class="edit"><a href="https://github.com/Harshil-Jani/oss-dlp/edit/main/docs/ADMIN.md">Edit this page on GitHub</a> &middot; <a href="https://github.com/Harshil-Jani/oss-dlp/blob/main/docs/ADMIN.md">View the markdown</a></p>
+    </div>
+  </main>
+<aside class="toc" aria-label="On this page">
+<div class="label">On this page</div>
+<ul>
+<li><a href="#run-it">Run it</a></li>
+<li><a href="#screens">Screens</a></li>
+<li><a href="#names-instead-of-slack-ids">Names instead of Slack ids</a></li>
+<li><a href="#two-logs">Two logs</a></li>
+<li><a href="#security">Security</a></li>
+<li><a href="#api">API</a></li>
+<li><a href="#not-in-this-version">Not in this version</a></li>
+</ul>
+</aside>
+</div>
+
+<footer>
+  <div class="wrap">
+    <a href="https://github.com/Harshil-Jani/oss-dlp">github.com/Harshil-Jani/oss-dlp</a> &middot; AGPL-3.0
+  </div>
+</footer>
+
+<script>
+  document.querySelectorAll('.codebox .copy').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var pre = b.parentNode.querySelector('pre');
+      var text = pre.innerText.replace(/\n$/, '');
+      var done = function (label) {
+        b.textContent = label;
+        setTimeout(function () { b.textContent = 'Copy'; }, 2500);
+      };
+      var fail = function () {
+        var r = document.createRange();
+        r.selectNodeContents(pre);
+        var sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(r);
+        done('Press Ctrl+C');
+      };
+      if (!navigator.clipboard) { fail(); return; }
+      navigator.clipboard.writeText(text).then(function () { done('Copied'); }).catch(fail);
+    });
+  });
+</script>
+</body>
+</html>
